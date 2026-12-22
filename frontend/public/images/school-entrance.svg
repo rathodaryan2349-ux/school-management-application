@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 480" role="img" aria-label="Grand School Entrance">
+  <defs>
+    <linearGradient id="entSky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#0b1c33"/>
+      <stop offset="100%" stop-color="#193e6d"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="480" fill="url(#entSky)"/>
+  <rect x="0" y="370" width="800" height="110" fill="#cbd5e1"/>
+  <polygon points="240,370 560,370 670,480 130,480" fill="#94a3b8"/>
+  <rect x="140" y="110" width="520" height="260" rx="8" fill="#f8fafc"/>
+  <polygon points="115,110 400,40 685,110" fill="#102744"/>
+  <rect x="200" y="125" width="32" height="245" fill="#e2e8f0"/>
+  <rect x="568" y="125" width="32" height="245" fill="#e2e8f0"/>
+  <rect x="290" y="165" width="220" height="205" rx="110" fill="#102744"/>
+  <rect x="315" y="210" width="82" height="160" fill="#38bdf8" opacity="0.55"/>
+  <rect x="403" y="210" width="82" height="160" fill="#38bdf8" opacity="0.55"/>
+  <rect x="280" y="132" width="240" height="24" rx="6" fill="#D6B978"/>
+</svg>

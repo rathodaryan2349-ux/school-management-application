@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 480" role="img" aria-label="Main Academic Quadrangle">
+  <defs>
+    <linearGradient id="skyGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#102744"/>
+      <stop offset="100%" stop-color="#1E5EFF"/>
+    </linearGradient>
+    <linearGradient id="goldGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#D6B978"/>
+      <stop offset="100%" stop-color="#b99750"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="480" fill="url(#skyGrad)"/>
+  <circle cx="670" cy="95" r="42" fill="#D6B978" opacity="0.9"/>
+  <path d="M0 370 Q220 340 420 370 T800 360 L800 480 L0 480 Z" fill="#16A36A" opacity="0.88"/>
+  <rect x="130" y="165" width="540" height="205" rx="8" fill="#FFFFFF"/>
+  <polygon points="105,165 400,85 695,165" fill="#102744"/>
+  <rect x="355" y="110" width="90" height="55" fill="#173a66"/>
+  <circle cx="400" cy="138" r="16" fill="url(#goldGrad)"/>
+  <rect x="165" y="195" width="60" height="80" rx="4" fill="#e2e8f0"/>
+  <rect x="250" y="195" width="60" height="80" rx="4" fill="#e2e8f0"/>
+  <rect x="490" y="195" width="60" height="80" rx="4" fill="#e2e8f0"/>
+  <rect x="575" y="195" width="60" height="80" rx="4" fill="#e2e8f0"/>
+  <rect x="350" y="220" width="100" height="150" rx="50" fill="#102744"/>
+  <rect x="366" y="255" width="68" height="115" rx="34" fill="#D6B978" opacity="0.85"/>
+  <rect x="130" y="362" width="540" height="16" fill="#cbd5e1"/>
+  <rect x="340" y="378" width="120" height="102" fill="#e2e8f0" opacity="0.85"/>
+</svg>

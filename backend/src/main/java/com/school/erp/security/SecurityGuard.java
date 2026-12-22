@@ -1,0 +1,113 @@
+package com.school.erp.security;
+
+import com.school.erp.academic.ClassSubjectRepository;
+import com.school.erp.staff.Staff;
+import com.school.erp.staff.StaffRepository;
+import com.school.erp.student.Guardian;
+import com.school.erp.student.GuardianRepository;
+import com.school.erp.student.Student;
+import com.school.erp.student.StudentGuardianRepository;
+import com.school.erp.student.StudentRepository;
+import org.springframework.stereotype.Component;
+
+import java.util.List;
+import java.util.UUID;
+
+@Component("securityGuard")
+public class SecurityGuard {
+
+    private final StudentRepository studentRepository;
+    private final GuardianRepository guardianRepository;
+    private final StudentGuardianRepository studentGuardianRepository;
+    private final StaffRepository staffRepository;
+    private final ClassSubjectRepository classSubjectRepository;
+
+    public SecurityGuard(StudentRepository studentRepository,
+                         GuardianRepository guardianRepository,
+                         StudentGuardianRepository studentGuardianRepository,
+                         StaffRepository staffRepository,
+                         ClassSubjectRepository classSubjectRepository) {
+        this.studentRepository = studentRepository;
+        this.guardianRepository = guardianRepository;
+        this.studentGuardianRepository = studentGuardianRepository;
+        this.staffRepository = staffRepository;
+        this.classSubjectRepository = classSubjectRepository;
+    }
+
+    public boolean isAdminOrExecutive(UserPrincipal principal) {
+        return principal != null && (
+                principal.hasRole("SUPER_ADMIN") ||
+                principal.hasRole("SCHOOL_ADMIN") ||
+                principal.hasRole("PRINCIPAL"));
+    }
+
+    public boolean canAccessStudent(UserPrincipal principal, UUID studentId) {
+        if (principal == null || studentId == null) {
+            return false;
+        }
+        if (isAdminOrExecutive(principal) || principal.hasRole("ACCOUNTANT") || principal.hasRole("RECEPTIONIST")) {
+            return studentRepository.findById(studentId)
+                    .map(s -> s.getSchoolId().equals(principal.getSchoolId()) && s.getDeletedAt() == null)
+                    .orElse(false);
+        }
+        Student student = studentRepository.findById(studentId)
+                .filter(s -> s.getSchoolId().equals(principal.getSchoolId()) && s.getDeletedAt() == null)
+                .orElse(null);
+        if (student == null) {
+            return false;
+        }
+        if (principal.hasRole("STUDENT") && principal.getUserId().equals(student.getUserId())) {
+            return true;
+        }
+        if (principal.hasRole("PARENT")) {
+            Guardian guardian = guardianRepository.findByUserIdAndDeletedAtIsNull(principal.getUserId()).orElse(null);
+            if (guardian != null && studentGuardianRepository.existsByStudentIdAndGuardianId(studentId, guardian.getId())) {
+                return true;
+            }
+        }
+        if (principal.hasRole("TEACHER") && student.getCurrentClassId() != null) {
+            Staff teacher = staffRepository.findByUserIdAndDeletedAtIsNull(principal.getUserId()).orElse(null);
+            if (teacher != null && classSubjectRepository.existsByTeacherIdAndClassId(teacher.getId(), student.getCurrentClassId())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public boolean canAccessClass(UserPrincipal principal, UUID classId) {
+        if (principal == null || classId == null) {
+            return false;
+        }
+        if (isAdminOrExecutive(principal)) {
+            return true;
+        }
+        if (principal.hasRole("TEACHER")) {
+            Staff teacher = staffRepository.findByUserIdAndDeletedAtIsNull(principal.getUserId()).orElse(null);
+            return teacher != null && classSubjectRepository.existsByTeacherIdAndClassId(teacher.getId(), classId);
+        }
+        if (principal.hasRole("STUDENT")) {
+            return studentRepository.findByUserIdAndDeletedAtIsNull(principal.getUserId())
+                    .map(s -> classId.equals(s.getCurrentClassId()))
+                    .orElse(false);
+        }
+        return false;
+    }
+
+    public List<UUID> getLinkedStudentIds(UserPrincipal principal) {
+        if (principal == null) {
+            return List.of();
+        }
+        if (principal.hasRole("STUDENT")) {
+            return studentRepository.findByUserIdAndDeletedAtIsNull(principal.getUserId())
+                    .map(s -> List.of(s.getId()))
+                    .orElse(List.of());
+        }
+        if (principal.hasRole("PARENT")) {
+            return guardianRepository.findByUserIdAndDeletedAtIsNull(principal.getUserId())
+                    .map(g -> studentGuardianRepository.findByGuardianId(g.getId())
+                            .stream().map(sg -> sg.getStudentId()).toList())
+                    .orElse(List.of());
+        }
+        return List.of();
+    }
+}

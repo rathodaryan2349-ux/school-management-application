@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 480" role="img" aria-label="Digital and Print Library Commons">
+  <rect width="800" height="480" fill="#F5F7FA"/>
+  <rect x="0" y="0" width="800" height="120" fill="#102744"/>
+  <rect x="70" y="150" width="660" height="260" rx="12" fill="#FFFFFF" stroke="#e2e8f0" stroke-width="3"/>
+  <rect x="110" y="190" width="580" height="14" rx="4" fill="#102744"/>
+  <rect x="110" y="290" width="580" height="14" rx="4" fill="#102744"/>
+  <rect x="130" y="128" width="34" height="62" rx="3" fill="#1E5EFF"/>
+  <rect x="170" y="120" width="28" height="70" rx="3" fill="#D6B978"/>
+  <rect x="204" y="134" width="38" height="56" rx="3" fill="#16A36A"/>
+  <rect x="248" y="124" width="30" height="66" rx="3" fill="#102744"/>
+  <rect x="290" y="130" width="32" height="60" rx="3" fill="#E9A23B"/>
+  <rect x="460" y="220" width="210" height="70" rx="8" fill="#173a66"/>
+  <rect x="480" y="236" width="90" height="10" rx="4" fill="#D6B978"/>
+  <rect x="480" y="254" width="140" height="8" rx="4" fill="#94a3b8"/>
+  <rect x="130" y="226" width="34" height="64" rx="3" fill="#102744"/>
+  <rect x="170" y="234" width="40" height="56" rx="3" fill="#1E5EFF"/>
+  <rect x="218" y="222" width="30" height="68" rx="3" fill="#D6B978"/>
+  <circle cx="640" cy="60" r="24" fill="#D6B978"/>
+  <rect x="85" y="48" width="260" height="22" rx="6" fill="#FFFFFF" opacity="0.22"/>
+</svg>

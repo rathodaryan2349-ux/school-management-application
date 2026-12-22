@@ -1,0 +1,10 @@
+logging:
+  level:
+    root: INFO
+    com.school.erp: DEBUG
+    org.springframework.security: INFO
+    org.hibernate.SQL: WARN
+
+spring:
+  jpa:
+    show-sql: false

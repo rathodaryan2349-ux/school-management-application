@@ -1,0 +1,12 @@
+logging:
+  level:
+    root: WARN
+    com.school.erp: INFO
+    org.springframework.security: WARN
+
+spring:
+  jpa:
+    show-sql: false
+
+server:
+  forward-headers-strategy: native

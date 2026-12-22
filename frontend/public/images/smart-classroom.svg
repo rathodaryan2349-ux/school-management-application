@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 480" role="img" aria-label="Smart Classroom">
+  <rect width="800" height="480" fill="#f8fafc"/>
+  <rect x="0" y="0" width="800" height="320" fill="#e2e8f0"/>
+  <rect x="160" y="55" width="480" height="190" rx="12" fill="#102744" stroke="#D6B978" stroke-width="6"/>
+  <rect x="188" y="82" width="260" height="130" rx="6" fill="#1E5EFF" opacity="0.85"/>
+  <circle cx="540" cy="145" r="44" fill="#16A36A" opacity="0.85"/>
+  <rect x="110" y="310" width="140" height="70" rx="8" fill="#102744"/>
+  <rect x="330" y="310" width="140" height="70" rx="8" fill="#102744"/>
+  <rect x="550" y="310" width="140" height="70" rx="8" fill="#102744"/>
+  <rect x="125" y="294" width="110" height="16" rx="4" fill="#D6B978"/>
+  <rect x="345" y="294" width="110" height="16" rx="4" fill="#D6B978"/>
+  <rect x="565" y="294" width="110" height="16" rx="4" fill="#D6B978"/>
+</svg>

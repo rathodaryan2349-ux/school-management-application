@@ -1,0 +1,18 @@
+{
+  "name": "Aurelia International Academy ERP",
+  "short_name": "Aurelia ERP",
+  "description": "School Website, Parent/Student/Teacher Portals, and Enterprise School ERP",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F5F7FA",
+  "theme_color": "#102744",
+  "orientation": "any",
+  "icons": [
+    {
+      "src": "/icons/academy-mark.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

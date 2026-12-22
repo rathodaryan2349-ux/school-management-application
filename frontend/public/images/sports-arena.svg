@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 480" role="img" aria-label="Sports and Athletics Complex">
+  <defs>
+    <linearGradient id="turf" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#16A36A"/>
+      <stop offset="100%" stop-color="#0f7a4e"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="480" fill="#102744"/>
+  <rect x="55" y="85" width="690" height="330" rx="44" fill="#E9A23B" opacity="0.9"/>
+  <rect x="95" y="120" width="610" height="260" rx="28" fill="url(#turf)"/>
+  <line x1="400" y1="120" x2="400" y2="380" stroke="#FFFFFF" stroke-width="4" opacity="0.85"/>
+  <circle cx="400" cy="250" r="54" fill="none" stroke="#FFFFFF" stroke-width="4" opacity="0.85"/>
+  <circle cx="400" cy="250" r="7" fill="#D6B978"/>
+  <rect x="95" y="190" width="65" height="120" fill="none" stroke="#FFFFFF" stroke-width="4" opacity="0.85"/>
+  <rect x="640" y="190" width="65" height="120" fill="none" stroke="#FFFFFF" stroke-width="4" opacity="0.85"/>
+  <circle cx="155" cy="48" r="14" fill="#D6B978"/>
+  <circle cx="645" cy="48" r="14" fill="#D6B978"/>
+</svg>

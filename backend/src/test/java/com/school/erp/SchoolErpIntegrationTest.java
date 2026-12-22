@@ -1,0 +1,324 @@
+package com.school.erp;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.school.erp.fees.PaymentGatewayService;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.MediaType;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+
+import java.time.LocalDate;
+import java.util.UUID;
+
+import static org.hamcrest.Matchers.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+@ActiveProfiles("test")
+class SchoolErpIntegrationTest {
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @Autowired
+    private ObjectMapper objectMapper;
+
+    private static final UUID CLASS_G10_ID = UUID.fromString("70000000-0000-0000-0000-000000000010");
+    private static final UUID SUBJECT_MATH_ID = UUID.fromString("72000000-0000-0000-0000-000000000002");
+
+    private String loginAndGetAccessToken(String login, String password) throws Exception {
+        String body = objectMapper.writeValueAsString(new LoginPayload(login, password));
+        MvcResult res = mockMvc.perform(post("/api/v1/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data.accessToken").isNotEmpty())
+                .andReturn();
+        JsonNode root = objectMapper.readTree(res.getResponse().getContentAsString());
+        return root.path("data").path("accessToken").asText();
+    }
+
+    @Test
+    void publicCmsAndAdmissionWorkflowSucceedsEndToEnd() throws Exception {
+        mockMvc.perform(get("/api/v1/public/cms/bundle"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.school.name").value("Aurelia International Academy"))
+                .andExpect(jsonPath("$.data.sections", hasSize(greaterThanOrEqualTo(3))));
+
+        String appPayload = """
+                {
+                  "studentFirstName": "Riya",
+                  "studentLastName": "Kapoor",
+                  "dateOfBirth": "2014-08-20",
+                  "gender": "FEMALE",
+                  "applyingClassId": "70000000-0000-0000-0000-000000000010",
+                  "applyingClassName": "Grade 10",
+                  "guardianName": "Sanjay Kapoor",
+                  "guardianRelation": "FATHER",
+                  "guardianEmail": "sanjay.kapoor@example.com",
+                  "guardianPhone": "+91-9876543210",
+                  "address": "42 Residency Road"
+                }
+                """;
+        MvcResult appRes = mockMvc.perform(post("/api/v1/public/admissions")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(appPayload))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.applicationNumber").isNotEmpty())
+                .andReturn();
+
+        JsonNode appJson = objectMapper.readTree(appRes.getResponse().getContentAsString()).path("data");
+        String appId = appJson.path("id").asText();
+        String appNo = appJson.path("applicationNumber").asText();
+
+        mockMvc.perform(get("/api/v1/public/admissions/track")
+                        .param("applicationNumber", appNo)
+                        .param("phone", "+91-9876543210"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("SUBMITTED"));
+
+        String adminToken = loginAndGetAccessToken("superadmin", "Admin@1234");
+        String reviewBody = """
+                {
+                  "status": "APPROVED",
+                  "documentsVerified": true,
+                  "reviewRemarks": "Verified and approved",
+                  "targetClassId": "70000000-0000-0000-0000-000000000010"
+                }
+                """;
+        mockMvc.perform(patch("/api/v1/admissions/applications/" + appId + "/review")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(reviewBody))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("APPROVED"))
+                .andExpect(jsonPath("$.data.admittedStudentId").isNotEmpty());
+    }
+
+    @Test
+    void roleRestrictionsAndRecordLevelAuthorizationEnforced() throws Exception {
+        String parentToken = loginAndGetAccessToken("parent1", "Parent@1234");
+        String studentToken = loginAndGetAccessToken("student1", "Student@1234");
+
+        // Parent cannot access admin user list or create exam
+        mockMvc.perform(get("/api/v1/users").header("Authorization", "Bearer " + parentToken))
+                .andExpect(status().isForbidden());
+
+        // Student cannot create examination
+        String examPayload = """
+                {"name":"Unauthorized Exam","examType":"TERM","startDate":"2026-10-01","endDate":"2026-10-10"}
+                """;
+        mockMvc.perform(post("/api/v1/examinations")
+                        .header("Authorization", "Bearer " + studentToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(examPayload))
+                .andExpect(status().isForbidden());
+
+        // Parent can access their own linked child
+        mockMvc.perform(get("/api/v1/students/my").header("Authorization", "Bearer " + parentToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data", hasSize(1)))
+                .andExpect(jsonPath("$.data[0].admissionNumber").value("AIA-2026-001"));
+    }
+
+    @Test
+    void attendanceExamFinanceAndCertificateWorkflowsWork() throws Exception {
+        String teacherToken = loginAndGetAccessToken("teacher1", "Teacher@1234");
+        String principalToken = loginAndGetAccessToken("principal", "Principal@1234");
+        String accountantToken = loginAndGetAccessToken("accountant", "Accountant@1234");
+        String parentToken = loginAndGetAccessToken("parent1", "Parent@1234");
+
+        // Fetch linked student ID via parent token
+        MvcResult kidsRes = mockMvc.perform(get("/api/v1/students/my")
+                        .header("Authorization", "Bearer " + parentToken))
+                .andExpect(status().isOk())
+                .andReturn();
+        String studentId = objectMapper.readTree(kidsRes.getResponse().getContentAsString())
+                .path("data").get(0).path("id").asText();
+
+        // Teacher marks attendance for assigned class G10
+        String attBody = String.format("""
+                {
+                  "classId": "%s",
+                  "date": "%s",
+                  "source": "MANUAL",
+                  "records": [{"studentId": "%s", "status": "PRESENT", "remarks": "On time"}]
+                }
+                """, CLASS_G10_ID, LocalDate.now(), studentId);
+        mockMvc.perform(post("/api/v1/attendance/students/bulk")
+                        .header("Authorization", "Bearer " + teacherToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(attBody))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[0].status").value("PRESENT"));
+
+        // Principal creates exam, teacher enters marks, principal publishes, parent reads report card
+        String examBody = """
+                {"name":"Term 1 Assessment","examType":"TERM","startDate":"2026-09-10","endDate":"2026-09-20"}
+                """;
+        MvcResult examRes = mockMvc.perform(post("/api/v1/examinations")
+                        .header("Authorization", "Bearer " + principalToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(examBody))
+                .andExpect(status().isOk())
+                .andReturn();
+        String examId = objectMapper.readTree(examRes.getResponse().getContentAsString()).path("data").path("id").asText();
+
+        String marksBody = String.format("""
+                [{"studentId":"%s","subjectId":"%s","theoryMarks":82,"practicalMarks":10,"internalMarks":5,"maxMarks":100,"absent":false,"verified":true}]
+                """, studentId, SUBJECT_MATH_ID);
+        mockMvc.perform(post("/api/v1/examinations/" + examId + "/marks")
+                        .header("Authorization", "Bearer " + teacherToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(marksBody))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[0].grade").value("A1"));
+
+        mockMvc.perform(patch("/api/v1/examinations/" + examId + "/publish").param("published", "true")
+                        .header("Authorization", "Bearer " + principalToken))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(get("/api/v1/results/report-card")
+                        .param("examinationId", examId)
+                        .param("studentId", studentId)
+                        .header("Authorization", "Bearer " + parentToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.overallGrade").value("A1"));
+
+        // Accountant creates invoice, records offline payment, downloads PDF receipt
+        String invoiceBody = String.format("""
+                {
+                  "studentId": "%s",
+                  "billingPeriod": "Q2 2026",
+                  "dueDate": "2026-10-15",
+                  "items": [{"description": "Tuition Fee", "amount": 12000}]
+                }
+                """, studentId);
+        MvcResult invRes = mockMvc.perform(post("/api/v1/fees/invoices")
+                        .header("Authorization", "Bearer " + accountantToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(invoiceBody))
+                .andExpect(status().isOk())
+                .andReturn();
+        String invoiceId = objectMapper.readTree(invRes.getResponse().getContentAsString())
+                .path("data").path("invoice").path("id").asText();
+
+        String payBody = String.format("""
+                {"invoiceId": "%s", "amount": 12000, "paymentMethod": "UPI", "transactionReference": "UTR-9988"}
+                """, invoiceId);
+        MvcResult payRes = mockMvc.perform(post("/api/v1/payments/offline")
+                        .header("Authorization", "Bearer " + accountantToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(payBody))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("SUCCESS"))
+                .andReturn();
+        String paymentId = objectMapper.readTree(payRes.getResponse().getContentAsString()).path("data").path("id").asText();
+
+        mockMvc.perform(get("/api/v1/payments/" + paymentId + "/receipt")
+                        .header("Authorization", "Bearer " + parentToken))
+                .andExpect(status().isOk())
+                .andExpect(content().contentType(MediaType.APPLICATION_PDF));
+
+        // Webhook signature verification test
+        String webhookPayload = "{\"event\":\"payment.captured\",\"payload\":{\"payment\":{\"entity\":{\"id\":\"pay_1\",\"order_id\":\"order_1\"}}}}";
+        mockMvc.perform(post("/api/v1/webhooks/razorpay")
+                        .header("X-Razorpay-Signature", "bad-signature")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(webhookPayload))
+                .andExpect(status().isUnauthorized());
+
+        String validSig = PaymentGatewayService.hmacSha256Hex(webhookPayload, "unit_webhook_secret_456");
+        mockMvc.perform(post("/api/v1/webhooks/razorpay")
+                        .header("X-Razorpay-Signature", validSig)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(webhookPayload))
+                .andExpect(status().isOk());
+
+        // Principal issues Bonafide certificate & public verifies code
+        String certBody = String.format("""
+                {"studentId": "%s", "certificateType": "BONAFIDE", "purpose": "Passport"}
+                """, studentId);
+        MvcResult certRes = mockMvc.perform(post("/api/v1/certificates")
+                        .header("Authorization", "Bearer " + principalToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(certBody))
+                .andExpect(status().isOk())
+                .andReturn();
+        String verifyCode = objectMapper.readTree(certRes.getResponse().getContentAsString())
+                .path("data").path("verificationCode").asText();
+
+        mockMvc.perform(get("/api/v1/certificates/verify/" + verifyCode))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.valid").value(true));
+    }
+
+    @Test
+    void feeDueDateAndHolidayAutomaticallySendPersonalParentMobileMessages() throws Exception {
+        String accountantToken = loginAndGetAccessToken("accountant", "Accountant@1234");
+        String principalToken = loginAndGetAccessToken("principal", "Principal@1234");
+        String parentToken = loginAndGetAccessToken("parent1", "Parent@1234");
+
+        MvcResult kidsRes = mockMvc.perform(get("/api/v1/students/my")
+                        .header("Authorization", "Bearer " + parentToken))
+                .andExpect(status().isOk())
+                .andReturn();
+        String studentId = objectMapper.readTree(kidsRes.getResponse().getContentAsString())
+                .path("data").get(0).path("id").asText();
+
+        // 1. Invoice with dueDate == today triggers automatic parent mobile fee-due alert
+        String dueInvoiceBody = String.format("""
+                {
+                  "studentId": "%s",
+                  "billingPeriod": "Q3 Due Today",
+                  "dueDate": "%s",
+                  "items": [{"description": "Tuition Fee", "amount": 9500}]
+                }
+                """, studentId, LocalDate.now());
+        mockMvc.perform(post("/api/v1/fees/invoices")
+                        .header("Authorization", "Bearer " + accountantToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(dueInvoiceBody))
+                .andExpect(status().isOk());
+
+        // Re-running fee due check should not duplicate already-sent reminder
+        mockMvc.perform(post("/api/v1/communications/alerts/run-fee-due")
+                        .header("Authorization", "Bearer " + accountantToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data", hasSize(0)));
+
+        // 2. Declaring a holiday automatically sends a personal message to every parent's mobile number
+        String holidayBody = String.format("""
+                {
+                  "title": "Founder's Day Holiday",
+                  "holidayDate": "%s",
+                  "description": "School remains closed for Founder's Day."
+                }
+                """, LocalDate.now());
+        mockMvc.perform(post("/api/v1/communications/alerts/send-holiday")
+                        .header("Authorization", "Bearer " + principalToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(holidayBody))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.dispatchedMessages", hasSize(greaterThanOrEqualTo(1))))
+                .andExpect(jsonPath("$.data.dispatchedMessages[0].mobileNumber").value("+91-9000000010"))
+                .andExpect(jsonPath("$.data.dispatchedMessages[0].messageType").value("HOLIDAY_NOTICE"));
+
+        // 3. Parent can see both personal mobile alerts in their log
+        mockMvc.perform(get("/api/v1/communications/parent-mobile-messages")
+                        .header("Authorization", "Bearer " + parentToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[*].messageType", hasItems("FEE_DUE_REMINDER", "HOLIDAY_NOTICE")))
+                .andExpect(jsonPath("$.data[*].mobileNumber", hasItem("+91-9000000010")));
+    }
+
+    private record LoginPayload(String login, String password) {}
+}

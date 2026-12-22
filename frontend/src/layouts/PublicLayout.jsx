@@ -1,0 +1,273 @@
+import React, { useEffect, useState } from 'react';
+import { Link, NavLink, Outlet } from 'react-router-dom';
+import apiClient from '../api/client';
+import { useTheme } from '../context/ThemeContext';
+
+export default function PublicLayout() {
+  const { theme, toggleTheme } = useTheme();
+  const [bundle, setBundle] = useState(() => {
+    try {
+      const cached = sessionStorage.getItem('aia_cms_bundle');
+      return cached ? JSON.parse(cached) : null;
+    } catch {
+      return null;
+    }
+  });
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  useEffect(() => {
+    let mounted = true;
+    apiClient.get('/public/cms/bundle')
+      .then((res) => {
+        const nextBundle = res.data?.data || null;
+        if (mounted && nextBundle) {
+          setBundle(nextBundle);
+          try {
+            sessionStorage.setItem('aia_cms_bundle', JSON.stringify(nextBundle));
+          } catch {
+            // Ignore sessionStorage quota issues
+          }
+        }
+      })
+      .catch(() => {
+        // Fallback renders configurable defaults cleanly without fabricated stats
+      });
+    return () => { mounted = false; };
+  }, []);
+
+  const school = bundle?.school;
+  const sections = bundle?.sections || [];
+  const announcementBar = sections.find((s) => s.sectionKey === 'ANNOUNCEMENT_BAR');
+
+  const closeMenu = () => setMobileMenuOpen(false);
+
+  return (
+    <div className="d-flex flex-column min-vh-100 surface-section">
+      {/* Top Announcement Bar */}
+      <div className="bg-navy text-white py-2 px-3 small border-bottom border-light border-opacity-10">
+        <div className="container d-flex justify-content-between align-items-center gap-2">
+          <div className="d-flex align-items-center gap-2 min-w-0">
+            <span className="status-dot flex-shrink-0" aria-hidden="true" />
+            <span className="badge bg-gold-soft text-gold fw-semibold flex-shrink-0">Admissions</span>
+            <span className="text-white-50 text-truncate">
+              {announcementBar?.title || 'Admissions Open — Explore Programs or Submit Your Online Application'}
+            </span>
+          </div>
+          <div className="d-flex align-items-center gap-3 flex-shrink-0">
+            <Link to={announcementBar?.ctaUrl || '/admissions/apply'} className="text-gold text-decoration-none fw-semibold">
+              {announcementBar?.ctaLabel || 'Apply Now'} <i className="bi bi-arrow-right ms-1" />
+            </Link>
+            <Link to="/admissions/track" className="text-white-50 text-decoration-none d-none d-md-inline">
+              Track Application
+            </Link>
+            <Link to="/verify-certificate" className="text-white-50 text-decoration-none d-none d-lg-inline">
+              Verify Certificate
+            </Link>
+          </div>
+        </div>
+      </div>
+
+      {/* Main Frosted Glass Navigation */}
+      <header className="sticky-top public-header">
+        <nav className="navbar navbar-expand-lg py-2" aria-label="Primary School Navigation">
+          <div className="container">
+            <Link className="navbar-brand d-flex align-items-center gap-2 fw-bold text-navy" to="/" onClick={closeMenu}>
+              <img src="/icons/academy-mark.svg" alt="School crest" width="40" height="40" />
+              <div className="lh-sm">
+                <div className="font-heading fs-6 fw-bold">{school?.name || 'Aurelia International Academy'}</div>
+                <div className="text-secondary" style={{ fontSize: '0.7rem', letterSpacing: '0.03em' }}>
+                  {school?.affiliationBoard || 'K-12 Digital Campus'}
+                </div>
+              </div>
+            </Link>
+
+            <button
+              className="navbar-toggler border-0"
+              type="button"
+              aria-label="Toggle navigation"
+              aria-expanded={mobileMenuOpen}
+              onClick={() => setMobileMenuOpen((v) => !v)}
+            >
+              <span className="navbar-toggler-icon" />
+            </button>
+
+            <div className={`collapse navbar-collapse ${mobileMenuOpen ? 'show' : ''}`}>
+              <ul className="navbar-nav mx-auto mb-2 mb-lg-0 gap-lg-1 small fw-semibold">
+                <li className="nav-item">
+                  <NavLink className="nav-link" to="/" end onClick={closeMenu}>Home</NavLink>
+                </li>
+                <li className="nav-item dropdown">
+                  <Link className="nav-link dropdown-toggle" to="/about" role="button" data-bs-toggle="dropdown">About</Link>
+                  <ul className="dropdown-menu border-0 shadow-lg rounded-3 p-2">
+                    <li><Link className="dropdown-item rounded-2" to="/about" onClick={closeMenu}>About School</Link></li>
+                    <li><Link className="dropdown-item rounded-2" to="/about/history" onClick={closeMenu}>School History</Link></li>
+                    <li><Link className="dropdown-item rounded-2" to="/about/principal-message" onClick={closeMenu}>Principal&apos;s Message</Link></li>
+                    <li><Link className="dropdown-item rounded-2" to="/about/vision-mission" onClick={closeMenu}>Vision &amp; Mission</Link></li>
+                    <li><Link className="dropdown-item rounded-2" to="/about/management" onClick={closeMenu}>Management</Link></li>
+                  </ul>
+                </li>
+                <li className="nav-item dropdown">
+                  <Link className="nav-link dropdown-toggle" to="/academics" role="button" data-bs-toggle="dropdown">Academics</Link>
+                  <ul className="dropdown-menu border-0 shadow-lg rounded-3 p-2">
+                    <li><Link className="dropdown-item rounded-2" to="/academics" onClick={closeMenu}>Academic Overview</Link></li>
+                    <li><Link className="dropdown-item rounded-2" to="/academics/curriculum" onClick={closeMenu}>Curriculum</Link></li>
+                    <li><Link className="dropdown-item rounded-2" to="/academics/classes" onClick={closeMenu}>Classes &amp; Subjects</Link></li>
+                    <li><Link className="dropdown-item rounded-2" to="/academics/faculty" onClick={closeMenu}>Faculty</Link></li>
+                    <li><Link className="dropdown-item rounded-2" to="/calendar" onClick={closeMenu}>Academic Calendar</Link></li>
+                  </ul>
+                </li>
+                <li className="nav-item dropdown">
+                  <Link className="nav-link dropdown-toggle" to="/admissions" role="button" data-bs-toggle="dropdown">Admissions</Link>
+                  <ul className="dropdown-menu border-0 shadow-lg rounded-3 p-2">
+                    <li><Link className="dropdown-item rounded-2" to="/admissions" onClick={closeMenu}>Admission Process</Link></li>
+                    <li><Link className="dropdown-item rounded-2" to="/admissions/requirements" onClick={closeMenu}>Requirements</Link></li>
+                    <li><Link className="dropdown-item rounded-2" to="/admissions/apply" onClick={closeMenu}>Online Application</Link></li>
+                    <li><Link className="dropdown-item rounded-2" to="/admissions/track" onClick={closeMenu}>Track Application</Link></li>
+                    <li><Link className="dropdown-item rounded-2" to="/admissions/fees" onClick={closeMenu}>Fee Information</Link></li>
+                    <li><Link className="dropdown-item rounded-2" to="/admissions/scholarships" onClick={closeMenu}>Scholarships</Link></li>
+                  </ul>
+                </li>
+                <li className="nav-item dropdown">
+                  <Link className="nav-link dropdown-toggle" to="/campus" role="button" data-bs-toggle="dropdown">Campus</Link>
+                  <ul className="dropdown-menu border-0 shadow-lg rounded-3 p-2">
+                    <li><Link className="dropdown-item rounded-2" to="/campus" onClick={closeMenu}>Campus &amp; Facilities</Link></li>
+                    <li><Link className="dropdown-item rounded-2" to="/campus/laboratories" onClick={closeMenu}>Laboratories</Link></li>
+                    <li><Link className="dropdown-item rounded-2" to="/campus/library" onClick={closeMenu}>Library</Link></li>
+                    <li><Link className="dropdown-item rounded-2" to="/campus/sports" onClick={closeMenu}>Sports</Link></li>
+                    <li><Link className="dropdown-item rounded-2" to="/campus/transportation" onClick={closeMenu}>Transportation</Link></li>
+                    <li><Link className="dropdown-item rounded-2" to="/student-life" onClick={closeMenu}>Student Life</Link></li>
+                    <li><Link className="dropdown-item rounded-2" to="/student-life/achievements" onClick={closeMenu}>Achievements</Link></li>
+                  </ul>
+                </li>
+                <li className="nav-item dropdown">
+                  <Link className="nav-link dropdown-toggle" to="/news" role="button" data-bs-toggle="dropdown">Community</Link>
+                  <ul className="dropdown-menu border-0 shadow-lg rounded-3 p-2">
+                    <li><Link className="dropdown-item rounded-2" to="/news" onClick={closeMenu}>News &amp; Circulars</Link></li>
+                    <li><Link className="dropdown-item rounded-2" to="/events" onClick={closeMenu}>Events</Link></li>
+                    <li><Link className="dropdown-item rounded-2" to="/careers" onClick={closeMenu}>Careers</Link></li>
+                  </ul>
+                </li>
+                <li className="nav-item">
+                  <NavLink className="nav-link" to="/contact" onClick={closeMenu}>Contact</NavLink>
+                </li>
+              </ul>
+
+              <div className="d-flex flex-column flex-lg-row align-items-stretch align-items-lg-center gap-2 mt-2 mt-lg-0">
+                <div className="d-flex align-items-center gap-2">
+                  <button
+                    type="button"
+                    className="btn btn-outline-secondary btn-sm rounded-pill px-2"
+                    onClick={toggleTheme}
+                    aria-label={`Switch to ${theme === 'light' ? 'dark' : 'light'} theme`}
+                    title={`Switch to ${theme === 'light' ? 'Dark' : 'Light'} Mode`}
+                  >
+                    <i className={`bi ${theme === 'light' ? 'bi-moon-stars' : 'bi-sun-fill'}`} />
+                  </button>
+                  <Link to="/admissions/apply" className="btn btn-royal btn-sm rounded-pill px-3 flex-grow-1 flex-lg-grow-0" onClick={closeMenu}>
+                    Apply
+                  </Link>
+                </div>
+              </div>
+            </div>
+          </div>
+        </nav>
+      </header>
+
+      <main className="flex-grow-1">
+        <Outlet context={{ bundle }} />
+      </main>
+
+      {/* Institutional Footer */}
+      <footer className="bg-navy text-white pt-5 pb-4 mt-auto position-relative public-content-pad" style={{ borderTop: '3px solid var(--brand-gold)' }}>
+        <div className="container">
+          <div className="row g-4 pb-4 border-bottom border-secondary border-opacity-25">
+            <div className="col-lg-4">
+              <div className="d-flex align-items-center gap-2 mb-3">
+                <img src="/icons/academy-mark.svg" alt="School crest" width="36" height="36" />
+                <div>
+                  <div className="font-heading fw-bold fs-5 text-white lh-1">
+                    {school?.name || 'Aurelia International Academy'}
+                  </div>
+                  <div className="text-gold" style={{ fontSize: '0.72rem' }}>
+                    {school?.affiliationBoard || 'K-12 Holistic Learning'}
+                  </div>
+                </div>
+              </div>
+              <p className="text-white-50 small mb-3">
+                {school?.tagline || 'Inspiring Academic Excellence, Character & Global Citizenship'}
+              </p>
+              <div className="d-flex flex-column gap-1 small text-white-50">
+                <div><i className="bi bi-geo-alt me-2 text-gold" />{school?.address || 'Campus Address Configurable via Admin CMS'}</div>
+                <div><i className="bi bi-telephone me-2 text-gold" />{school?.phone || '+91-000-000-0000'}</div>
+                <div><i className="bi bi-envelope me-2 text-gold" />{school?.email || 'admissions@aurelia.example.edu'}</div>
+              </div>
+            </div>
+            <div className="col-6 col-lg-2">
+              <h6 className="text-gold text-uppercase small fw-bold mb-3">Institution</h6>
+              <ul className="list-unstyled small d-flex flex-column gap-2">
+                <li><Link className="text-white-50 text-decoration-none" to="/about">About School</Link></li>
+                <li><Link className="text-white-50 text-decoration-none" to="/about/history">History</Link></li>
+                <li><Link className="text-white-50 text-decoration-none" to="/about/principal-message">Principal&apos;s Message</Link></li>
+                <li><Link className="text-white-50 text-decoration-none" to="/about/management">Management</Link></li>
+                <li><Link className="text-white-50 text-decoration-none" to="/careers">Careers</Link></li>
+              </ul>
+            </div>
+            <div className="col-6 col-lg-2">
+              <h6 className="text-gold text-uppercase small fw-bold mb-3">Academics</h6>
+              <ul className="list-unstyled small d-flex flex-column gap-2">
+                <li><Link className="text-white-50 text-decoration-none" to="/academics/curriculum">Curriculum</Link></li>
+                <li><Link className="text-white-50 text-decoration-none" to="/academics/classes">Classes &amp; Subjects</Link></li>
+                <li><Link className="text-white-50 text-decoration-none" to="/academics/faculty">Faculty</Link></li>
+                <li><Link className="text-white-50 text-decoration-none" to="/calendar">Academic Calendar</Link></li>
+                <li><Link className="text-white-50 text-decoration-none" to="/campus">Campus &amp; Facilities</Link></li>
+              </ul>
+            </div>
+            <div className="col-6 col-lg-2">
+              <h6 className="text-gold text-uppercase small fw-bold mb-3">Admissions</h6>
+              <ul className="list-unstyled small d-flex flex-column gap-2">
+                <li><Link className="text-white-50 text-decoration-none" to="/admissions">Process</Link></li>
+                <li><Link className="text-white-50 text-decoration-none" to="/admissions/requirements">Requirements</Link></li>
+                <li><Link className="text-white-50 text-decoration-none" to="/admissions/apply">Apply Online</Link></li>
+                <li><Link className="text-white-50 text-decoration-none" to="/admissions/fees">Fee Structure</Link></li>
+                <li><Link className="text-white-50 text-decoration-none" to="/admissions/scholarships">Scholarships</Link></li>
+              </ul>
+            </div>
+            <div className="col-6 col-lg-2">
+              <h6 className="text-gold text-uppercase small fw-bold mb-3">Quick Links &amp; Legal</h6>
+              <ul className="list-unstyled small d-flex flex-column gap-2">
+                <li><Link className="text-white-50 text-decoration-none" to="/verify-certificate">Verify Certificate</Link></li>
+                <li><Link className="text-white-50 text-decoration-none" to="/privacy-policy">Privacy Policy</Link></li>
+                <li><Link className="text-white-50 text-decoration-none" to="/terms">Terms &amp; Conditions</Link></li>
+                <li><Link className="text-white-50 text-decoration-none" to="/contact">Contact Us</Link></li>
+              </ul>
+            </div>
+          </div>
+          <div className="d-flex flex-column flex-md-row justify-content-between align-items-center pt-3 small text-white-50 gap-2">
+            <div>&copy; {new Date().getFullYear()} {school?.name || 'Aurelia International Academy'}. All rights reserved.</div>
+            <div>Unified K-12 Website, ERP &amp; Mobile PWA</div>
+          </div>
+        </div>
+      </footer>
+
+      {/* Mobile Quick-Action Bottom Dock for Public Website */}
+      <nav className="public-mobile-dock" aria-label="Mobile Website Quick Dock">
+        <NavLink to="/" end className={({ isActive }) => `text-decoration-none text-center small px-2 ${isActive ? 'text-primary fw-bold' : 'text-secondary'}`}>
+          <i className="bi bi-house-door d-block fs-5" />
+          <span style={{ fontSize: '0.68rem' }}>Home</span>
+        </NavLink>
+        <NavLink to="/academics" className={({ isActive }) => `text-decoration-none text-center small px-2 ${isActive ? 'text-primary fw-bold' : 'text-secondary'}`}>
+          <i className="bi bi-journal-bookmark d-block fs-5" />
+          <span style={{ fontSize: '0.68rem' }}>Academics</span>
+        </NavLink>
+        <NavLink to="/admissions/apply" className={({ isActive }) => `text-decoration-none text-center small px-2 ${isActive ? 'text-primary fw-bold' : 'text-secondary'}`}>
+          <i className="bi bi-file-earmark-plus d-block fs-5" />
+          <span style={{ fontSize: '0.68rem' }}>Apply</span>
+        </NavLink>
+        <NavLink to="/contact" className={({ isActive }) => `text-decoration-none text-center small px-2 ${isActive ? 'text-primary fw-bold' : 'text-secondary'}`}>
+          <i className="bi bi-telephone d-block fs-5" />
+          <span style={{ fontSize: '0.68rem' }}>Contact</span>
+        </NavLink>
+      </nav>
+    </div>
+  );
+}

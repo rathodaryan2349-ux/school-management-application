@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 480" role="img" aria-label="Principal Office">
+  <rect width="800" height="480" fill="#172744"/>
+  <rect x="85" y="55" width="630" height="230" rx="10" fill="#102744" stroke="#D6B978" stroke-width="4"/>
+  <circle cx="400" cy="145" r="42" fill="#D6B978"/>
+  <rect x="150" y="290" width="500" height="125" rx="12" fill="#7c4a2d"/>
+  <rect x="135" y="275" width="530" height="22" rx="6" fill="#9a5e3a"/>
+  <rect x="315" y="235" width="170" height="40" rx="6" fill="#1e293b"/>
+  <rect x="260" y="265" width="280" height="10" rx="3" fill="#D6B978"/>
+</svg>

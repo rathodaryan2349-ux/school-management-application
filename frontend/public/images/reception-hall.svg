@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 480" role="img" aria-label="Reception Area">
+  <rect width="800" height="480" fill="#f1f5f9"/>
+  <rect x="0" y="0" width="800" height="330" fill="#102744"/>
+  <rect x="80" y="55" width="640" height="220" rx="12" fill="#173a66"/>
+  <circle cx="400" cy="140" r="46" fill="#D6B978" opacity="0.9"/>
+  <rect x="250" y="205" width="300" height="18" rx="6" fill="#ffffff" opacity="0.85"/>
+  <rect x="190" y="280" width="420" height="120" rx="14" fill="#ffffff" stroke="#D6B978" stroke-width="5"/>
+  <rect x="210" y="300" width="380" height="16" rx="4" fill="#102744"/>
+  <rect x="0" y="400" width="800" height="80" fill="#cbd5e1"/>
+</svg>
