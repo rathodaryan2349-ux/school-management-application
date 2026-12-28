@@ -73,29 +73,68 @@ export default function PublicLayout() {
       {/* Main Frosted Glass Navigation */}
       <header className="sticky-top public-header">
         <nav className="navbar navbar-expand-lg py-2" aria-label="Primary School Navigation">
-          <div className="container-fluid px-3 px-lg-4 px-xxl-5" style={{ maxWidth: 1440 }}>
-            <Link className="navbar-brand d-flex align-items-center gap-2 fw-bold text-navy flex-shrink-0" to="/" onClick={closeMenu}>
-              <img src="/icons/academy-mark.svg" alt="School crest" width="40" height="40" />
-              <div className="lh-sm">
-                <div className="font-heading fs-6 fw-bold">{school?.name || 'Aurelia International Academy'}</div>
-                <div className="text-secondary" style={{ fontSize: '0.7rem', letterSpacing: '0.03em' }}>
+          <div className="container-fluid px-2 px-sm-3 px-lg-4 px-xxl-5 flex-wrap flex-lg-nowrap gap-2" style={{ maxWidth: 1440 }}>
+            <Link className="navbar-brand d-flex align-items-center gap-2 fw-bold text-navy flex-shrink-0 me-0 me-lg-2 py-1" to="/" onClick={closeMenu}>
+              <img src="/icons/academy-mark.svg" alt="School crest" width="36" height="36" className="flex-shrink-0" />
+              <div className="lh-sm navbar-brand-text">
+                <div className="font-heading fw-bold text-truncate navbar-brand-title">{school?.name || 'Aurelia International Academy'}</div>
+                <div className="text-secondary text-truncate navbar-brand-sub d-none d-md-block">
                   {school?.affiliationBoard || 'K-12 Digital Campus'}
                 </div>
               </div>
             </Link>
 
-            <button
-              className="navbar-toggler border-0"
-              type="button"
-              aria-label="Toggle navigation"
-              aria-expanded={mobileMenuOpen}
-              onClick={() => setMobileMenuOpen((v) => !v)}
-            >
-              <span className="navbar-toggler-icon" />
-            </button>
+            <div className="d-flex align-items-center gap-1 gap-sm-2 ms-auto order-lg-3 flex-shrink-0">
+              <button
+                type="button"
+                className="btn btn-outline-secondary btn-sm rounded-pill d-none d-sm-inline-flex align-items-center justify-content-center flex-shrink-0"
+                style={{ width: 32, height: 32, padding: 0 }}
+                onClick={toggleTheme}
+                aria-label={`Switch to ${theme === 'light' ? 'dark' : 'light'} theme`}
+                title={`Switch to ${theme === 'light' ? 'Dark' : 'Light'} Mode`}
+              >
+                <i className={`bi ${theme === 'light' ? 'bi-moon-stars' : 'bi-sun-fill'}`} />
+              </button>
+              <div
+                className="d-inline-flex align-items-center border rounded-pill px-2 surface-soft flex-shrink-0"
+                style={{ height: 32 }}
+                title="Language (English / Marathi / Hindi)"
+              >
+                <i className="bi bi-translate text-primary me-1 small d-none d-xxl-inline" aria-hidden="true" />
+                <select
+                  className="form-select form-select-sm border-0 bg-transparent py-0 ps-1 pe-3 fw-bold text-reset"
+                  style={{ fontSize: '0.78rem', width: 'auto', boxShadow: 'none', minWidth: '46px', cursor: 'pointer' }}
+                  aria-label="Language Selector"
+                  value={language}
+                  onChange={(e) => setLanguage(e.target.value)}
+                >
+                  <option value="en">EN</option>
+                  <option value="mr">MR</option>
+                  <option value="hi">HI</option>
+                </select>
+              </div>
+              <Link
+                to="/admissions/apply"
+                className="btn btn-premium-apply btn-sm rounded-pill px-3 py-1 text-nowrap flex-shrink-0 d-inline-flex align-items-center justify-content-center"
+                style={{ height: 34, fontSize: '0.82rem' }}
+                onClick={closeMenu}
+              >
+                <i className="bi bi-stars me-1 small d-none d-sm-inline" aria-hidden="true" />
+                <span>{t.navApply}</span>
+              </Link>
+              <button
+                className="navbar-toggler border-0 p-1 ms-1"
+                type="button"
+                aria-label="Toggle navigation"
+                aria-expanded={mobileMenuOpen}
+                onClick={() => setMobileMenuOpen((v) => !v)}
+              >
+                <span className="navbar-toggler-icon" />
+              </button>
+            </div>
 
-            <div className={`collapse navbar-collapse ${mobileMenuOpen ? 'show' : ''}`}>
-              <ul className="navbar-nav mx-auto mb-2 mb-lg-0 gap-lg-1 small fw-semibold text-nowrap">
+            <div className={`collapse navbar-collapse order-lg-2 ${mobileMenuOpen ? 'show' : ''}`}>
+              <ul className="navbar-nav mx-auto mb-2 mb-lg-0 small fw-semibold text-nowrap">
                 <li className="nav-item">
                   <NavLink className="nav-link" to="/" end onClick={closeMenu}>{t.navHome}</NavLink>
                 </li>
@@ -185,40 +224,16 @@ export default function PublicLayout() {
                 </li>
               </ul>
 
-              <div className="d-flex flex-column flex-lg-row align-items-stretch align-items-lg-center gap-2 mt-2 mt-lg-0 flex-shrink-0">
-                <div className="d-flex align-items-center gap-2 flex-shrink-0">
-                  <button
-                    type="button"
-                    className="btn btn-outline-secondary btn-sm rounded-pill px-2 flex-shrink-0"
-                    onClick={toggleTheme}
-                    aria-label={`Switch to ${theme === 'light' ? 'dark' : 'light'} theme`}
-                    title={`Switch to ${theme === 'light' ? 'Dark' : 'Light'} Mode`}
-                  >
-                    <i className={`bi ${theme === 'light' ? 'bi-moon-stars' : 'bi-sun-fill'}`} />
-                  </button>
-                  <div className="d-inline-flex align-items-center border rounded-pill px-2 py-1 surface-soft flex-shrink-0" title="Language (English / Marathi / Hindi)">
-                    <i className="bi bi-translate text-primary me-1 small" aria-hidden="true" />
-                    <select
-                      className="form-select form-select-sm border-0 bg-transparent py-0 ps-1 pe-4 fw-bold text-reset"
-                      style={{ fontSize: '0.78rem', width: 'auto', boxShadow: 'none', minWidth: '48px' }}
-                      aria-label="Language Selector"
-                      value={language}
-                      onChange={(e) => setLanguage(e.target.value)}
-                    >
-                      <option value="en">EN</option>
-                      <option value="mr">MR</option>
-                      <option value="hi">HI</option>
-                    </select>
-                  </div>
-                  <Link
-                    to="/admissions/apply"
-                    className="btn btn-premium-apply btn-sm rounded-pill px-3 px-xl-4 py-1 text-nowrap flex-shrink-0 flex-grow-1 flex-lg-grow-0 d-inline-flex align-items-center justify-content-center"
-                    onClick={closeMenu}
-                  >
-                    <i className="bi bi-stars me-1 small" aria-hidden="true" />
-                    <span>{t.navApply}</span>
-                  </Link>
-                </div>
+              <div className="d-flex d-sm-none align-items-center justify-content-between pt-2 mt-2 border-top">
+                <span className="small text-secondary fw-semibold">Display Theme</span>
+                <button
+                  type="button"
+                  className="btn btn-outline-secondary btn-sm rounded-pill px-3"
+                  onClick={toggleTheme}
+                >
+                  <i className={`bi ${theme === 'light' ? 'bi-moon-stars' : 'bi-sun-fill'} me-1`} />
+                  {theme === 'light' ? 'Dark Mode' : 'Light Mode'}
+                </button>
               </div>
             </div>
           </div>

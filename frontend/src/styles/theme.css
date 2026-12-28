@@ -399,6 +399,60 @@ a, button, .btn {
   min-height: 60px;
 }
 
+.public-header .navbar-brand-title {
+  font-size: 0.88rem;
+  max-width: 118px;
+}
+
+.public-header .navbar-brand-sub {
+  font-size: 0.68rem;
+  letter-spacing: 0.02em;
+  max-width: 165px;
+}
+
+@media (min-width: 576px) {
+  .public-header .navbar-brand-title {
+    font-size: 0.94rem;
+    max-width: 190px;
+  }
+}
+
+@media (min-width: 992px) {
+  .public-header .navbar-brand-title {
+    font-size: 0.9rem;
+    max-width: 145px;
+  }
+  .public-header .navbar-brand-sub {
+    max-width: 145px;
+  }
+  .public-header .nav-link {
+    font-size: 0.78rem;
+    padding: 0.36rem 0.4rem !important;
+  }
+}
+
+@media (min-width: 1200px) {
+  .public-header .navbar-brand-title,
+  .public-header .navbar-brand-sub {
+    max-width: 180px;
+  }
+  .public-header .nav-link {
+    font-size: 0.83rem;
+    padding: 0.4rem 0.52rem !important;
+  }
+}
+
+@media (min-width: 1360px) {
+  .public-header .navbar-brand-title,
+  .public-header .navbar-brand-sub {
+    max-width: 245px;
+  }
+  .public-header .nav-link {
+    font-size: 0.86rem;
+    padding: 0.45rem 0.68rem !important;
+  }
+}
+
 .public-header .navbar-brand .font-heading {
   color: var(--heading-color);
 }
@@ -406,7 +460,7 @@ a, button, .btn {
 .public-header .nav-link {
   color: var(--text-primary);
   border-radius: 8px;
-  padding: 0.45rem 0.75rem !important;
+  padding: 0.45rem 0.7rem !important;
   transition: color 0.15s ease, background-color 0.15s ease;
 }
 

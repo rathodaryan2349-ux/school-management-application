@@ -19,7 +19,7 @@ const TRANSLATIONS = {
     portalStudent: 'Student Portal',
     portalParent: 'Parent Portal',
     portalStaff: 'Staff Portal',
-    navApply: 'Apply',
+    navApply: 'Application',
     heroBadge: 'Architectural Virtual Campus',
     demoBadge: 'Sample Campus Demonstration',
     heroTitle: 'Step Inside. Explore. Experience Excellence.',
