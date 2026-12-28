@@ -73,8 +73,8 @@ export default function PublicLayout() {
       {/* Main Frosted Glass Navigation */}
       <header className="sticky-top public-header">
         <nav className="navbar navbar-expand-lg py-2" aria-label="Primary School Navigation">
-          <div className="container">
-            <Link className="navbar-brand d-flex align-items-center gap-2 fw-bold text-navy" to="/" onClick={closeMenu}>
+          <div className="container-fluid px-3 px-lg-4 px-xxl-5" style={{ maxWidth: 1440 }}>
+            <Link className="navbar-brand d-flex align-items-center gap-2 fw-bold text-navy flex-shrink-0" to="/" onClick={closeMenu}>
               <img src="/icons/academy-mark.svg" alt="School crest" width="40" height="40" />
               <div className="lh-sm">
                 <div className="font-heading fs-6 fw-bold">{school?.name || 'Aurelia International Academy'}</div>
@@ -95,7 +95,7 @@ export default function PublicLayout() {
             </button>
 
             <div className={`collapse navbar-collapse ${mobileMenuOpen ? 'show' : ''}`}>
-              <ul className="navbar-nav mx-auto mb-2 mb-lg-0 gap-lg-1 small fw-semibold">
+              <ul className="navbar-nav mx-auto mb-2 mb-lg-0 gap-lg-1 small fw-semibold text-nowrap">
                 <li className="nav-item">
                   <NavLink className="nav-link" to="/" end onClick={closeMenu}>{t.navHome}</NavLink>
                 </li>
@@ -185,33 +185,38 @@ export default function PublicLayout() {
                 </li>
               </ul>
 
-              <div className="d-flex flex-column flex-lg-row align-items-stretch align-items-lg-center gap-2 mt-2 mt-lg-0">
-                <div className="d-flex align-items-center gap-2">
+              <div className="d-flex flex-column flex-lg-row align-items-stretch align-items-lg-center gap-2 mt-2 mt-lg-0 flex-shrink-0">
+                <div className="d-flex align-items-center gap-2 flex-shrink-0">
                   <button
                     type="button"
-                    className="btn btn-outline-secondary btn-sm rounded-pill px-2"
+                    className="btn btn-outline-secondary btn-sm rounded-pill px-2 flex-shrink-0"
                     onClick={toggleTheme}
                     aria-label={`Switch to ${theme === 'light' ? 'dark' : 'light'} theme`}
                     title={`Switch to ${theme === 'light' ? 'Dark' : 'Light'} Mode`}
                   >
                     <i className={`bi ${theme === 'light' ? 'bi-moon-stars' : 'bi-sun-fill'}`} />
                   </button>
-                  <div className="d-inline-flex align-items-center border rounded-pill px-2 py-1 surface-soft">
+                  <div className="d-inline-flex align-items-center border rounded-pill px-2 py-1 surface-soft flex-shrink-0" title="Language (English / Marathi / Hindi)">
                     <i className="bi bi-translate text-primary me-1 small" aria-hidden="true" />
                     <select
-                      className="form-select form-select-sm border-0 bg-transparent py-0 ps-1 pe-4 fw-semibold text-reset"
-                      style={{ fontSize: '0.78rem', width: 'auto', boxShadow: 'none' }}
+                      className="form-select form-select-sm border-0 bg-transparent py-0 ps-1 pe-4 fw-bold text-reset"
+                      style={{ fontSize: '0.78rem', width: 'auto', boxShadow: 'none', minWidth: '48px' }}
                       aria-label="Language Selector"
                       value={language}
                       onChange={(e) => setLanguage(e.target.value)}
                     >
-                      <option value="en">English</option>
-                      <option value="mr">मराठी</option>
-                      <option value="hi">हिन्दी</option>
+                      <option value="en">EN</option>
+                      <option value="mr">MR</option>
+                      <option value="hi">HI</option>
                     </select>
                   </div>
-                  <Link to="/admissions/apply" className="btn btn-premium-apply btn-sm rounded-pill px-3 flex-grow-1 flex-lg-grow-0" onClick={closeMenu}>
-                    <i className="bi bi-stars me-1 small" aria-hidden="true" />{t.navApply}
+                  <Link
+                    to="/admissions/apply"
+                    className="btn btn-premium-apply btn-sm rounded-pill px-3 px-xl-4 py-1 text-nowrap flex-shrink-0 flex-grow-1 flex-lg-grow-0 d-inline-flex align-items-center justify-content-center"
+                    onClick={closeMenu}
+                  >
+                    <i className="bi bi-stars me-1 small" aria-hidden="true" />
+                    <span>{t.navApply}</span>
                   </Link>
                 </div>
               </div>
