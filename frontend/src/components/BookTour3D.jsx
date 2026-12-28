@@ -572,6 +572,7 @@ export default function BookTour3D({ schoolName, bookConfig, pages = [] }) {
     turnProgress: 0,
     pendingTargetIdx: null,
     desiredIdx: 0,
+    allowMultiJump: false,
     programmaticScrollUntil: 0,
     needsRender: true,
     camSettled: false,
@@ -581,8 +582,12 @@ export default function BookTour3D({ schoolName, bookConfig, pages = [] }) {
   const loadedImagesRef = useRef({});
   const textureCacheRef = useRef({});
   const maxAnisotropyRef = useRef(8);
-  const wheelGateUntilRef = useRef(0);
-  const wheelDeltaRef = useRef(0);
+  const wheelGestureRef = useRef({
+    lockedDir: 0,
+    lastEventTs: 0,
+    lockUntil: 0,
+    accumDelta: 0,
+  });
   const currentIdxRef = useRef(0);
   currentIdxRef.current = currentPageIndex;
   const isMobileRef = useRef(isMobile);
@@ -700,6 +705,12 @@ export default function BookTour3D({ schoolName, bookConfig, pages = [] }) {
     const bundle = { idx, leftTex, rightTex, url: pageData.primaryImageUrl, name: pageData.name };
     textureCacheRef.current[cacheKey] = bundle;
 
+    const renderer = threeHandlesRef.current?.renderer;
+    if (renderer && typeof renderer.initTexture === 'function') {
+      if (leftTex) renderer.initTexture(leftTex);
+      if (rightTex) renderer.initTexture(rightTex);
+    }
+
     if (pageData.primaryImageUrl && !loadedImg) {
       ensurePageImage(pageData.primaryImageUrl, (img) => {
         if (!img) return;
@@ -708,6 +719,10 @@ export default function BookTour3D({ schoolName, bookConfig, pages = [] }) {
           : renderRightPhotoPage(pageData, pageNum, totalBookPages, img, aniso);
         bundle.rightTex.dispose();
         bundle.rightTex = freshRight;
+        const activeRenderer = threeHandlesRef.current?.renderer;
+        if (activeRenderer && typeof activeRenderer.initTexture === 'function') {
+          activeRenderer.initTexture(freshRight);
+        }
         if (threeHandlesRef.current) {
           threeHandlesRef.current.applyCurrentTextures();
         }
@@ -760,9 +775,10 @@ export default function BookTour3D({ schoolName, bookConfig, pages = [] }) {
       markDirty();
     }
 
-    // Idle preload adjacent spread after active page-turn completes cleanly
+    // Idle preload next 2 spreads and previous spread so scroll flip hits pre-uploaded GPU textures with 0 lag
     const preload = () => {
       if (activeIdx + 1 < totalBookPages) getSpreadTextures(activeIdx + 1, mobileMode);
+      if (activeIdx + 2 < totalBookPages) getSpreadTextures(activeIdx + 2, mobileMode);
       if (activeIdx - 1 >= 1) getSpreadTextures(activeIdx - 1, mobileMode);
     };
     if (typeof window !== 'undefined' && 'requestIdleCallback' in window) {
@@ -853,11 +869,12 @@ export default function BookTour3D({ schoolName, bookConfig, pages = [] }) {
     markDirty();
   }, [reducedMotion, totalBookPages, getSpreadTextures, markDirty]);
 
-  const navigateToIndex = useCallback((nextIdx, syncWindowScroll = true) => {
+  const navigateToIndex = useCallback((nextIdx, syncWindowScroll = true, allowMultiJump = false) => {
     if (!welcomeDismissedRef.current) {
       dismissWelcome(false);
     }
     const clamped = Math.max(0, Math.min(endStep, nextIdx));
+    animStateRef.current.allowMultiJump = Boolean(allowMultiJump);
     animStateRef.current.desiredIdx = clamped;
 
     if (syncWindowScroll && scrollTrackRef.current && endStep > 0) {
@@ -865,7 +882,7 @@ export default function BookTour3D({ schoolName, bookConfig, pages = [] }) {
       const startY = el.getBoundingClientRect().top + window.scrollY;
       const totalTravel = Math.max(startY + el.offsetHeight - window.innerHeight, 1);
       const ratio = 0.025 + (clamped / endStep) * 0.975;
-      animStateRef.current.programmaticScrollUntil = Date.now() + 180;
+      animStateRef.current.programmaticScrollUntil = Date.now() + 520;
       window.scrollTo({ top: Math.max(0, totalTravel * ratio), behavior: 'auto' });
     }
 
@@ -874,17 +891,32 @@ export default function BookTour3D({ schoolName, bookConfig, pages = [] }) {
       const step = isCurrentlyClosed
         ? clamped
         : (clamped > currentIdxRef.current ? currentIdxRef.current + 1 : currentIdxRef.current - 1);
+      if (!allowMultiJump) {
+        animStateRef.current.desiredIdx = step;
+      }
       startPhysicalTurn(currentIdxRef.current, step);
     }
   }, [endStep, totalBookPages, startPhysicalTurn, dismissWelcome]);
 
-  // Paced Scroll + Strict 1-Page-Per-Wheel-Impulse Controller (closes book gracefully on final scroll)
+  const stepOnePage = useCallback((dir, syncWindowScroll = true) => {
+    if (!dir) return;
+    if (!welcomeDismissedRef.current) {
+      if (dir > 0) dismissWelcome(false);
+      return;
+    }
+    const target = Math.max(0, Math.min(endStep, currentIdxRef.current + dir));
+    if (target === currentIdxRef.current) return;
+    navigateToIndex(target, syncWindowScroll, false);
+  }, [endStep, dismissWelcome, navigateToIndex]);
+
+  // Fallback Scrollbar Sync: clamps any scroll impulse strictly to +/-1 page per pause
   useEffect(() => {
     let scrollRaf = 0;
     const processScroll = () => {
       scrollRaf = 0;
       const now = Date.now();
-      if (now < animStateRef.current.programmaticScrollUntil || now < wheelGateUntilRef.current) return;
+      const g = wheelGestureRef.current;
+      if (now < animStateRef.current.programmaticScrollUntil || now < g.lockUntil || g.lockedDir !== 0) return;
       const el = scrollTrackRef.current;
       if (!el || endStep <= 0) return;
 
@@ -892,18 +924,20 @@ export default function BookTour3D({ schoolName, bookConfig, pages = [] }) {
       const totalTravel = Math.max(startY + el.offsetHeight - window.innerHeight, 1);
       const p = Math.max(0, Math.min(1, window.scrollY / totalTravel));
 
-      if (p > 0.01 && !welcomeDismissedRef.current) {
+      if (p > 0.015 && !welcomeDismissedRef.current) {
+        g.lockUntil = now + 540;
         dismissWelcome(false);
-        wheelGateUntilRef.current = now + 480;
         return;
       }
 
       const bookProgress = Math.max(0, Math.min(1, (p - 0.03) / 0.97));
       const targetIdx = Math.round(bookProgress * endStep);
-      animStateRef.current.desiredIdx = targetIdx;
       if (!animStateRef.current.turning && targetIdx !== currentIdxRef.current) {
-        const step = targetIdx > currentIdxRef.current ? currentIdxRef.current + 1 : currentIdxRef.current - 1;
-        wheelGateUntilRef.current = now + 420;
+        const dir = targetIdx > currentIdxRef.current ? 1 : -1;
+        const step = currentIdxRef.current + dir;
+        animStateRef.current.allowMultiJump = false;
+        animStateRef.current.desiredIdx = step;
+        g.lockUntil = now + 460;
         startPhysicalTurn(currentIdxRef.current, step);
       }
     };
@@ -921,58 +955,131 @@ export default function BookTour3D({ schoolName, bookConfig, pages = [] }) {
     };
   }, [endStep, startPhysicalTurn, dismissWelcome]);
 
+  // Strict 1-Page-Per-Scroll-Gesture Engine (Mouse Wheel + Precision Trackpad Inertia Guard + Mobile Touch)
   useEffect(() => {
     const stageEl = stageRef.current;
     if (!stageEl) return undefined;
 
+    const getInBookBand = () => {
+      const trackEl = scrollTrackRef.current;
+      if (!trackEl) return false;
+      const rect = trackEl.getBoundingClientRect();
+      return Boolean(document.fullscreenElement) || (rect.top <= 160 && rect.bottom >= window.innerHeight - 24);
+    };
+
     const onWheel = (e) => {
       if (contentsOpen || galleryOpen) return;
-      const trackEl = scrollTrackRef.current;
-      if (!trackEl) return;
+      if (!getInBookBand()) return;
 
-      const rect = trackEl.getBoundingClientRect();
-      const inBookBand = Boolean(document.fullscreenElement) || (rect.top <= 160 && rect.bottom >= window.innerHeight - 24);
-      if (!inBookBand) return;
+      const dir = e.deltaY > 0 ? 1 : e.deltaY < 0 ? -1 : 0;
+      if (!dir) return;
 
       const now = Date.now();
-      if (Math.sign(e.deltaY) !== Math.sign(wheelDeltaRef.current)) {
-        wheelDeltaRef.current = 0;
-      }
-      wheelDeltaRef.current += e.deltaY;
+      const g = wheelGestureRef.current;
+      const gap = now - g.lastEventTs;
+      g.lastEventTs = now;
 
-      if (wheelDeltaRef.current > 18) {
+      // Unlock only once scroll stream pauses (>150ms) and turn cooldown finishes
+      if (g.lockedDir !== 0 && !animStateRef.current.turning && now >= g.lockUntil) {
+        if (gap > 150 || (dir !== g.lockedDir && Math.abs(e.deltaY) >= 12)) {
+          g.lockedDir = 0;
+          g.accumDelta = 0;
+        }
+      }
+
+      const canStepForward = !welcomeDismissedRef.current || currentIdxRef.current < endStep;
+      const canStepBack = currentIdxRef.current > 0;
+      const shouldConsume = (dir > 0 && canStepForward) || (dir < 0 && canStepBack);
+
+      // Swallow inertial tail events while gesture is already consumed or flip is active
+      if (g.lockedDir !== 0 || animStateRef.current.turning || now < g.lockUntil) {
+        if (shouldConsume || g.lockedDir !== 0) {
+          e.preventDefault();
+        }
+        g.accumDelta = 0;
+        return;
+      }
+
+      if (!shouldConsume) return;
+      e.preventDefault();
+
+      if (Math.sign(e.deltaY) !== Math.sign(g.accumDelta)) {
+        g.accumDelta = 0;
+      }
+      g.accumDelta += e.deltaY;
+
+      if (Math.abs(g.accumDelta) >= 16) {
+        g.lockedDir = dir;
+        g.accumDelta = 0;
         if (!welcomeDismissedRef.current) {
-          e.preventDefault();
-          if (now >= wheelGateUntilRef.current) {
-            wheelGateUntilRef.current = now + 540;
-            wheelDeltaRef.current = 0;
-            dismissWelcome(false);
-          }
-          return;
-        }
-        if (currentIdxRef.current < endStep) {
-          e.preventDefault();
-          if (now >= wheelGateUntilRef.current && !animStateRef.current.turning) {
-            wheelGateUntilRef.current = now + 480;
-            wheelDeltaRef.current = 0;
-            navigateToIndex(currentIdxRef.current + 1, !document.fullscreenElement);
-          }
-        }
-      } else if (wheelDeltaRef.current < -18) {
-        if (currentIdxRef.current > 0) {
-          e.preventDefault();
-          if (now >= wheelGateUntilRef.current && !animStateRef.current.turning) {
-            wheelGateUntilRef.current = now + 480;
-            wheelDeltaRef.current = 0;
-            navigateToIndex(currentIdxRef.current - 1, !document.fullscreenElement);
-          }
+          g.lockUntil = now + 560;
+          dismissWelcome(false);
+        } else {
+          g.lockUntil = now + 460;
+          stepOnePage(dir, !document.fullscreenElement);
         }
       }
     };
 
+    const onTouchStart = (e) => {
+      if (contentsOpen || galleryOpen || e.touches.length !== 1) {
+        touchStartRef.current = null;
+        return;
+      }
+      const target = e.target;
+      if (target && typeof target.closest === 'function' && target.closest('.book-contents-drawer, button, a')) {
+        touchStartRef.current = null;
+        return;
+      }
+      touchStartRef.current = { x: e.touches[0].clientX, y: e.touches[0].clientY, consumed: false };
+    };
+
+    const onTouchMove = (e) => {
+      if (!touchStartRef.current || contentsOpen || galleryOpen || e.touches.length !== 1) return;
+      if (!getInBookBand()) return;
+
+      const t0 = e.touches[0];
+      const dx = t0.clientX - touchStartRef.current.x;
+      const dy = t0.clientY - touchStartRef.current.y;
+      const horiz = Math.abs(dx) >= Math.abs(dy);
+      const dir = horiz ? (dx < 0 ? 1 : -1) : (dy < 0 ? 1 : -1);
+      const dist = Math.max(Math.abs(dx), Math.abs(dy));
+
+      const canStepForward = !welcomeDismissedRef.current || currentIdxRef.current < endStep;
+      const canStepBack = currentIdxRef.current > 0;
+      const shouldConsume = (dir > 0 && canStepForward) || (dir < 0 && canStepBack);
+
+      if (shouldConsume && dist > 8) {
+        e.preventDefault();
+      }
+
+      if (shouldConsume && dist >= 28 && !touchStartRef.current.consumed) {
+        touchStartRef.current.consumed = true;
+        const now = Date.now();
+        if (!animStateRef.current.turning && now >= wheelGestureRef.current.lockUntil) {
+          wheelGestureRef.current.lockUntil = now + (welcomeDismissedRef.current ? 460 : 560);
+          stepOnePage(dir, !document.fullscreenElement);
+        }
+      }
+    };
+
+    const onTouchEnd = () => {
+      touchStartRef.current = null;
+    };
+
     stageEl.addEventListener('wheel', onWheel, { passive: false });
-    return () => stageEl.removeEventListener('wheel', onWheel);
-  }, [contentsOpen, galleryOpen, endStep, navigateToIndex, dismissWelcome]);
+    stageEl.addEventListener('touchstart', onTouchStart, { passive: true });
+    stageEl.addEventListener('touchmove', onTouchMove, { passive: false });
+    stageEl.addEventListener('touchend', onTouchEnd, { passive: true });
+    stageEl.addEventListener('touchcancel', onTouchEnd, { passive: true });
+    return () => {
+      stageEl.removeEventListener('wheel', onWheel);
+      stageEl.removeEventListener('touchstart', onTouchStart);
+      stageEl.removeEventListener('touchmove', onTouchMove);
+      stageEl.removeEventListener('touchend', onTouchEnd);
+      stageEl.removeEventListener('touchcancel', onTouchEnd);
+    };
+  }, [contentsOpen, galleryOpen, endStep, stepOnePage, dismissWelcome]);
 
   const touchStartRef = useRef(null);
   const pointerParallaxRef = useRef({ x: 0, y: 0 });
@@ -996,10 +1103,10 @@ export default function BookTour3D({ schoolName, bookConfig, pages = [] }) {
       if (e.target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return;
       if (e.key === 'ArrowRight' || e.key === 'PageDown') {
         e.preventDefault();
-        navigateToIndex(currentIdxRef.current + 1);
+        stepOnePage(1);
       } else if (e.key === 'ArrowLeft' || e.key === 'PageUp') {
         e.preventDefault();
-        navigateToIndex(currentIdxRef.current - 1);
+        stepOnePage(-1);
       } else if (e.key === 'Escape') {
         setContentsOpen(false);
         setGalleryOpen(false);
@@ -1007,7 +1114,7 @@ export default function BookTour3D({ schoolName, bookConfig, pages = [] }) {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [navigateToIndex]);
+  }, [stepOnePage]);
 
   useEffect(() => {
     const onFs = () => setIsFullscreen(Boolean(document.fullscreenElement));
@@ -1247,9 +1354,9 @@ export default function BookTour3D({ schoolName, bookConfig, pages = [] }) {
     leftBasePage.visible = false;
     spinePivot.add(leftBasePage);
 
-    // Lightweight 18x4 Subdivided Turning Sheet
-    const segX = 18;
-    const segY = 4;
+    // Lightweight 16x3 Subdivided Turning Sheet
+    const segX = 16;
+    const segY = 3;
     const flipFrontGeo = new THREE.PlaneGeometry(pageW, pageH, segX, segY);
     flipFrontGeo.translate(pageW / 2, 0, 0.002);
     const flipBackGeo = new THREE.PlaneGeometry(pageW, pageH, segX, segY);
@@ -1312,6 +1419,7 @@ export default function BookTour3D({ schoolName, bookConfig, pages = [] }) {
     camera.lookAt(initCam.camX, -0.06, 0);
 
     threeHandlesRef.current = {
+      renderer,
       leftBaseMat,
       rightBaseMat,
       flipFrontMat,
@@ -1437,14 +1545,19 @@ export default function BookTour3D({ schoolName, bookConfig, pages = [] }) {
       if (anim.turning) {
         if (openRatio > 0.72) {
           flipMesh.visible = true;
-          const gap = Math.abs((anim.desiredIdx ?? currentIdxRef.current) - currentIdxRef.current);
-          const turnSpeed = gap > 2 ? 5.4 : gap === 2 ? 3.5 : 2.6;
+          const gap = anim.allowMultiJump
+            ? Math.abs((anim.desiredIdx ?? currentIdxRef.current) - currentIdxRef.current)
+            : 1;
+          const turnSpeed = gap > 2 ? 5.4 : gap === 2 ? 3.6 : 2.85;
           anim.turnProgress += anim.turnDir * dt * turnSpeed;
           const finished = (anim.turnDir > 0 && anim.turnProgress >= 1) || (anim.turnDir < 0 && anim.turnProgress <= 0);
-          const clampedP = THREE.MathUtils.clamp(anim.turnProgress, 0, 1);
-          flipMesh.rotation.y = -clampedP * Math.PI;
-          deformGeo(flipFrontGeo, baseFrontPos, clampedP);
-          deformGeo(flipBackGeo, baseBackPos, clampedP);
+          const rawP = THREE.MathUtils.clamp(anim.turnProgress, 0, 1);
+          const easedP = rawP < 0.5
+            ? 4 * rawP * rawP * rawP
+            : 1 - Math.pow(-2 * rawP + 2, 3) / 2;
+          flipMesh.rotation.y = -easedP * Math.PI;
+          deformGeo(flipFrontGeo, baseFrontPos, easedP);
+          deformGeo(flipBackGeo, baseBackPos, easedP);
 
           if (finished) {
             const settledIdx = anim.pendingTargetIdx ?? currentIdxRef.current;
@@ -1465,9 +1578,12 @@ export default function BookTour3D({ schoolName, bookConfig, pages = [] }) {
             setCurrentPageIndex(settledIdx);
             anim.needsRender = true;
 
-            if (anim.desiredIdx !== settledIdx) {
+            if (anim.allowMultiJump && anim.desiredIdx !== settledIdx) {
               const nextStep = anim.desiredIdx > settledIdx ? settledIdx + 1 : settledIdx - 1;
               setTimeout(() => startPhysicalTurn(settledIdx, nextStep), 0);
+            } else {
+              anim.allowMultiJump = false;
+              anim.desiredIdx = settledIdx;
             }
           }
         } else {
@@ -1528,25 +1644,12 @@ export default function BookTour3D({ schoolName, bookConfig, pages = [] }) {
         style={{ top: isFullscreen ? 0 : '64px', height: isFullscreen ? '100vh' : 'calc(100dvh - 64px)' }}
         onMouseMove={(e) => {
           const r = e.currentTarget.getBoundingClientRect();
-          pointerParallaxRef.current = {
-            x: ((e.clientX - r.left) / Math.max(r.width, 1) - 0.5) * 2,
-            y: ((e.clientY - r.top) / Math.max(r.height, 1) - 0.5) * 2,
-          };
-          animStateRef.current.needsRender = true;
-        }}
-        onTouchStart={(e) => {
-          if (e.touches.length === 1) {
-            touchStartRef.current = { x: e.touches[0].clientX, y: e.touches[0].clientY };
-          }
-        }}
-        onTouchEnd={(e) => {
-          if (!touchStartRef.current || e.changedTouches.length === 0) return;
-          const dx = e.changedTouches[0].clientX - touchStartRef.current.x;
-          const dy = e.changedTouches[0].clientY - touchStartRef.current.y;
-          touchStartRef.current = null;
-          if (Math.abs(dx) > 42 && Math.abs(dx) > Math.abs(dy)) {
-            if (dx < 0) navigateToIndex(currentPageIndex + 1);
-            else navigateToIndex(currentPageIndex - 1);
+          const nx = ((e.clientX - r.left) / Math.max(r.width, 1) - 0.5) * 2;
+          const ny = ((e.clientY - r.top) / Math.max(r.height, 1) - 0.5) * 2;
+          const prev = pointerParallaxRef.current;
+          if (Math.hypot(nx - prev.x, ny - prev.y) > 0.015) {
+            pointerParallaxRef.current = { x: nx, y: ny };
+            animStateRef.current.needsRender = true;
           }
         }}
       >
@@ -1562,11 +1665,11 @@ export default function BookTour3D({ schoolName, bookConfig, pages = [] }) {
             const rect = e.currentTarget.getBoundingClientRect();
             const relX = (e.clientX - rect.left) / Math.max(rect.width, 1);
             if (!isOpen) {
-              navigateToIndex(1);
+              stepOnePage(1);
             } else if (relX < 0.45) {
-              navigateToIndex(currentPageIndex - 1);
+              stepOnePage(-1);
             } else if (relX > 0.55) {
-              navigateToIndex(currentPageIndex + 1);
+              stepOnePage(1);
             }
           }}
         >
@@ -1669,7 +1772,7 @@ export default function BookTour3D({ schoolName, bookConfig, pages = [] }) {
                 <button
                   type="button"
                   className={`btn btn-sm text-start rounded-2 ${currentPageIndex === 0 ? 'btn-royal' : 'text-navy'}`}
-                  onClick={() => { navigateToIndex(0); setContentsOpen(false); }}
+                  onClick={() => { navigateToIndex(0, true, true); setContentsOpen(false); }}
                 >
                   01. School Cover — {titleText}
                 </button>
@@ -1680,7 +1783,7 @@ export default function BookTour3D({ schoolName, bookConfig, pages = [] }) {
                       key={p.id}
                       type="button"
                       className={`btn btn-sm text-start rounded-2 ${currentPageIndex === pageIdx ? 'btn-royal' : 'text-navy'}`}
-                      onClick={() => { navigateToIndex(pageIdx); setContentsOpen(false); }}
+                      onClick={() => { navigateToIndex(pageIdx, true, true); setContentsOpen(false); }}
                     >
                       {String(pageIdx + 1).padStart(2, '0')}. {p.name}
                     </button>

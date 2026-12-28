@@ -1,9 +1,10 @@
 import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, fireEvent } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import LoginPage from '../pages/LoginPage';
 import VerifyCertificatePage from '../pages/public/VerifyCertificatePage';
+import BookTour3D from '../components/BookTour3D';
 import { AuthProvider } from '../context/AuthContext';
 import ProtectedRoute from '../routes/ProtectedRoute';
 import { CAMPUS_PHOTO_SLOTS, getCampusPhotos, saveCampusPhoto, resetAllCampusPhotos } from '../utils/campusPhotos';
@@ -80,5 +81,42 @@ describe('School ERP Frontend Core Flows', () => {
     expect(getCampusPhotos().scienceLab).toBe('data:image/jpeg;base64,TEST');
     resetAllCampusPhotos();
     expect(getCampusPhotos().scienceLab).toBe('/images/science-lab.jpg');
+  });
+
+  it('turns only one book page per scroll wheel gesture despite rapid inertial events', () => {
+    const scrollToSpy = vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+    const pages = [
+      { id: 'p1', name: 'Campus Reception', subtitle: 'Welcome Desk', shortDescription: 'Desc 1' },
+      { id: 'p2', name: 'Smart Classroom', subtitle: 'Digital Boards', shortDescription: 'Desc 2' },
+      { id: 'p3', name: 'Science Laboratory', subtitle: 'Experiments', shortDescription: 'Desc 3' },
+    ];
+    const { container } = render(
+      <MemoryRouter>
+        <BookTour3D schoolName="Test Academy" bookConfig={{}} pages={pages} />
+      </MemoryRouter>
+    );
+
+    const enterBtn = screen.getByRole('button', { name: /Enter Campus Book/i });
+    fireEvent.click(enterBtn);
+
+    const track = container.firstChild;
+    const stage = container.querySelector('.book-studio-stage');
+    vi.spyOn(track, 'getBoundingClientRect').mockReturnValue({
+      top: 64,
+      bottom: 2400,
+      left: 0,
+      right: 1200,
+      width: 1200,
+      height: 2336,
+    });
+
+    // Rapid wheel burst representing one continuous trackpad/mouse scroll gesture
+    fireEvent.wheel(stage, { deltaY: 90 });
+    fireEvent.wheel(stage, { deltaY: 110 });
+    fireEvent.wheel(stage, { deltaY: 120 });
+
+    // Only one page step occurred; remaining inertial impulses are locked out
+    expect(scrollToSpy).toHaveBeenCalledTimes(1);
+    scrollToSpy.mockRestore();
   });
 });
