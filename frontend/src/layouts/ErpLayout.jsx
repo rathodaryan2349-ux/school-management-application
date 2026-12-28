@@ -23,6 +23,7 @@ const NAV_ITEMS = [
   { to: '/erp/certificates', label: 'Certificates', icon: 'bi-patch-check', roles: ['SUPER_ADMIN', 'SCHOOL_ADMIN', 'PRINCIPAL', 'PARENT', 'STUDENT'] },
   { to: '/erp/communication', label: 'Notices & Messages', icon: 'bi-megaphone', roles: ['ALL'] },
   { to: '/erp/cms', label: 'Website CMS', icon: 'bi-globe', roles: ['SUPER_ADMIN', 'SCHOOL_ADMIN', 'PRINCIPAL'] },
+  { to: '/erp/tour', label: 'Virtual Tour', icon: 'bi-globe2', roles: ['SUPER_ADMIN', 'SCHOOL_ADMIN', 'PRINCIPAL'] },
   { to: '/erp/admin', label: 'System & RBAC', icon: 'bi-gear', roles: ['SUPER_ADMIN', 'SCHOOL_ADMIN', 'PRINCIPAL'] },
 ];
 

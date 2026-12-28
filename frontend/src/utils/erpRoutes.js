@@ -16,6 +16,7 @@ const erpRouteImports = {
   '/erp/certificates': () => import('../modules/CampusOpsModules'),
   '/erp/communication': () => import('../modules/CampusOpsModules'),
   '/erp/cms': () => import('../modules/AdminCmsModules'),
+  '/erp/tour': () => import('../modules/TourAdminModule'),
   '/erp/admin': () => import('../modules/AdminCmsModules'),
   '/erp/profile': () => import('../modules/AdminCmsModules'),
 };

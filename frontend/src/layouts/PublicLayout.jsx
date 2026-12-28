@@ -2,9 +2,12 @@ import React, { useEffect, useState } from 'react';
 import { Link, NavLink, Outlet } from 'react-router-dom';
 import apiClient from '../api/client';
 import { useTheme } from '../context/ThemeContext';
+import { useLanguage } from '../context/LanguageContext';
+import CampusAiAssistant from '../components/CampusAiAssistant';
 
 export default function PublicLayout() {
   const { theme, toggleTheme } = useTheme();
+  const { language, setLanguage, t } = useLanguage();
   const [bundle, setBundle] = useState(() => {
     try {
       const cached = sessionStorage.getItem('aia_cms_bundle');
@@ -48,20 +51,20 @@ export default function PublicLayout() {
         <div className="container d-flex justify-content-between align-items-center gap-2">
           <div className="d-flex align-items-center gap-2 min-w-0">
             <span className="status-dot flex-shrink-0" aria-hidden="true" />
-            <span className="badge bg-gold-soft text-gold fw-semibold flex-shrink-0">Admissions</span>
+            <span className="badge bg-gold-soft text-gold fw-semibold flex-shrink-0">{t.admissionsBadge}</span>
             <span className="text-white-50 text-truncate">
-              {announcementBar?.title || 'Admissions Open — Explore Programs or Submit Your Online Application'}
+              {announcementBar?.title || t.admissionsBar}
             </span>
           </div>
           <div className="d-flex align-items-center gap-3 flex-shrink-0">
             <Link to={announcementBar?.ctaUrl || '/admissions/apply'} className="text-gold text-decoration-none fw-semibold">
-              {announcementBar?.ctaLabel || 'Apply Now'} <i className="bi bi-arrow-right ms-1" />
+              {announcementBar?.ctaLabel || t.applyNow} <i className="bi bi-arrow-right ms-1" />
             </Link>
             <Link to="/admissions/track" className="text-white-50 text-decoration-none d-none d-md-inline">
-              Track Application
+              {t.trackApp}
             </Link>
             <Link to="/verify-certificate" className="text-white-50 text-decoration-none d-none d-lg-inline">
-              Verify Certificate
+              {t.verifyCert}
             </Link>
           </div>
         </div>
@@ -94,10 +97,10 @@ export default function PublicLayout() {
             <div className={`collapse navbar-collapse ${mobileMenuOpen ? 'show' : ''}`}>
               <ul className="navbar-nav mx-auto mb-2 mb-lg-0 gap-lg-1 small fw-semibold">
                 <li className="nav-item">
-                  <NavLink className="nav-link" to="/" end onClick={closeMenu}>Home</NavLink>
+                  <NavLink className="nav-link" to="/" end onClick={closeMenu}>{t.navHome}</NavLink>
                 </li>
                 <li className="nav-item dropdown">
-                  <Link className="nav-link dropdown-toggle" to="/about" role="button" data-bs-toggle="dropdown">About</Link>
+                  <Link className="nav-link dropdown-toggle" to="/about" role="button" data-bs-toggle="dropdown">{t.navAbout}</Link>
                   <ul className="dropdown-menu border-0 shadow-lg rounded-3 p-2">
                     <li><Link className="dropdown-item rounded-2" to="/about" onClick={closeMenu}>About School</Link></li>
                     <li><Link className="dropdown-item rounded-2" to="/about/history" onClick={closeMenu}>School History</Link></li>
@@ -107,7 +110,7 @@ export default function PublicLayout() {
                   </ul>
                 </li>
                 <li className="nav-item dropdown">
-                  <Link className="nav-link dropdown-toggle" to="/academics" role="button" data-bs-toggle="dropdown">Academics</Link>
+                  <Link className="nav-link dropdown-toggle" to="/academics" role="button" data-bs-toggle="dropdown">{t.navAcademics}</Link>
                   <ul className="dropdown-menu border-0 shadow-lg rounded-3 p-2">
                     <li><Link className="dropdown-item rounded-2" to="/academics" onClick={closeMenu}>Academic Overview</Link></li>
                     <li><Link className="dropdown-item rounded-2" to="/academics/curriculum" onClick={closeMenu}>Curriculum</Link></li>
@@ -117,7 +120,7 @@ export default function PublicLayout() {
                   </ul>
                 </li>
                 <li className="nav-item dropdown">
-                  <Link className="nav-link dropdown-toggle" to="/admissions" role="button" data-bs-toggle="dropdown">Admissions</Link>
+                  <Link className="nav-link dropdown-toggle" to="/admissions" role="button" data-bs-toggle="dropdown">{t.navAdmissions}</Link>
                   <ul className="dropdown-menu border-0 shadow-lg rounded-3 p-2">
                     <li><Link className="dropdown-item rounded-2" to="/admissions" onClick={closeMenu}>Admission Process</Link></li>
                     <li><Link className="dropdown-item rounded-2" to="/admissions/requirements" onClick={closeMenu}>Requirements</Link></li>
@@ -128,7 +131,7 @@ export default function PublicLayout() {
                   </ul>
                 </li>
                 <li className="nav-item dropdown">
-                  <Link className="nav-link dropdown-toggle" to="/campus" role="button" data-bs-toggle="dropdown">Campus</Link>
+                  <Link className="nav-link dropdown-toggle" to="/campus" role="button" data-bs-toggle="dropdown">{t.navCampus}</Link>
                   <ul className="dropdown-menu border-0 shadow-lg rounded-3 p-2">
                     <li><Link className="dropdown-item rounded-2" to="/campus" onClick={closeMenu}>Campus &amp; Facilities</Link></li>
                     <li><Link className="dropdown-item rounded-2" to="/campus/laboratories" onClick={closeMenu}>Laboratories</Link></li>
@@ -140,7 +143,7 @@ export default function PublicLayout() {
                   </ul>
                 </li>
                 <li className="nav-item dropdown">
-                  <Link className="nav-link dropdown-toggle" to="/news" role="button" data-bs-toggle="dropdown">Community</Link>
+                  <Link className="nav-link dropdown-toggle" to="/news" role="button" data-bs-toggle="dropdown">{t.navCommunity}</Link>
                   <ul className="dropdown-menu border-0 shadow-lg rounded-3 p-2">
                     <li><Link className="dropdown-item rounded-2" to="/news" onClick={closeMenu}>News &amp; Circulars</Link></li>
                     <li><Link className="dropdown-item rounded-2" to="/events" onClick={closeMenu}>Events</Link></li>
@@ -148,7 +151,37 @@ export default function PublicLayout() {
                   </ul>
                 </li>
                 <li className="nav-item">
-                  <NavLink className="nav-link" to="/contact" onClick={closeMenu}>Contact</NavLink>
+                  <NavLink className="nav-link" to="/contact" onClick={closeMenu}>{t.navContact}</NavLink>
+                </li>
+                <li className="nav-item dropdown">
+                  <button
+                    type="button"
+                    className="nav-link dropdown-toggle fw-bold text-primary bg-transparent border-0"
+                    data-bs-toggle="dropdown"
+                    aria-expanded="false"
+                  >
+                    <i className="bi bi-grid-1x2 me-1 small" aria-hidden="true" />{t.navErp}
+                  </button>
+                  <ul className="dropdown-menu border-0 shadow-lg rounded-3 p-2">
+                    <li>
+                      <Link className="dropdown-item rounded-2 d-flex align-items-center gap-2 py-2" to="/login?portal=student" onClick={closeMenu}>
+                        <i className="bi bi-mortarboard text-primary" aria-hidden="true" />
+                        <span>{t.portalStudent}</span>
+                      </Link>
+                    </li>
+                    <li>
+                      <Link className="dropdown-item rounded-2 d-flex align-items-center gap-2 py-2" to="/login?portal=parent" onClick={closeMenu}>
+                        <i className="bi bi-people text-success" aria-hidden="true" />
+                        <span>{t.portalParent}</span>
+                      </Link>
+                    </li>
+                    <li>
+                      <Link className="dropdown-item rounded-2 d-flex align-items-center gap-2 py-2" to="/login?portal=staff" onClick={closeMenu}>
+                        <i className="bi bi-person-badge text-warning" aria-hidden="true" />
+                        <span>{t.portalStaff}</span>
+                      </Link>
+                    </li>
+                  </ul>
                 </li>
               </ul>
 
@@ -163,8 +196,22 @@ export default function PublicLayout() {
                   >
                     <i className={`bi ${theme === 'light' ? 'bi-moon-stars' : 'bi-sun-fill'}`} />
                   </button>
-                  <Link to="/admissions/apply" className="btn btn-royal btn-sm rounded-pill px-3 flex-grow-1 flex-lg-grow-0" onClick={closeMenu}>
-                    Apply
+                  <div className="d-inline-flex align-items-center border rounded-pill px-2 py-1 surface-soft">
+                    <i className="bi bi-translate text-primary me-1 small" aria-hidden="true" />
+                    <select
+                      className="form-select form-select-sm border-0 bg-transparent py-0 ps-1 pe-4 fw-semibold text-reset"
+                      style={{ fontSize: '0.78rem', width: 'auto', boxShadow: 'none' }}
+                      aria-label="Language Selector"
+                      value={language}
+                      onChange={(e) => setLanguage(e.target.value)}
+                    >
+                      <option value="en">English</option>
+                      <option value="mr">मराठी</option>
+                      <option value="hi">हिन्दी</option>
+                    </select>
+                  </div>
+                  <Link to="/admissions/apply" className="btn btn-premium-apply btn-sm rounded-pill px-3 flex-grow-1 flex-lg-grow-0" onClick={closeMenu}>
+                    <i className="bi bi-stars me-1 small" aria-hidden="true" />{t.navApply}
                   </Link>
                 </div>
               </div>
@@ -203,7 +250,7 @@ export default function PublicLayout() {
               </div>
             </div>
             <div className="col-6 col-lg-2">
-              <h6 className="text-gold text-uppercase small fw-bold mb-3">Institution</h6>
+              <h6 className="text-gold text-uppercase small fw-bold mb-3">{t.footerInstitution}</h6>
               <ul className="list-unstyled small d-flex flex-column gap-2">
                 <li><Link className="text-white-50 text-decoration-none" to="/about">About School</Link></li>
                 <li><Link className="text-white-50 text-decoration-none" to="/about/history">History</Link></li>
@@ -213,7 +260,7 @@ export default function PublicLayout() {
               </ul>
             </div>
             <div className="col-6 col-lg-2">
-              <h6 className="text-gold text-uppercase small fw-bold mb-3">Academics</h6>
+              <h6 className="text-gold text-uppercase small fw-bold mb-3">{t.footerAcademics}</h6>
               <ul className="list-unstyled small d-flex flex-column gap-2">
                 <li><Link className="text-white-50 text-decoration-none" to="/academics/curriculum">Curriculum</Link></li>
                 <li><Link className="text-white-50 text-decoration-none" to="/academics/classes">Classes &amp; Subjects</Link></li>
@@ -223,7 +270,7 @@ export default function PublicLayout() {
               </ul>
             </div>
             <div className="col-6 col-lg-2">
-              <h6 className="text-gold text-uppercase small fw-bold mb-3">Admissions</h6>
+              <h6 className="text-gold text-uppercase small fw-bold mb-3">{t.footerAdmissions}</h6>
               <ul className="list-unstyled small d-flex flex-column gap-2">
                 <li><Link className="text-white-50 text-decoration-none" to="/admissions">Process</Link></li>
                 <li><Link className="text-white-50 text-decoration-none" to="/admissions/requirements">Requirements</Link></li>
@@ -233,7 +280,7 @@ export default function PublicLayout() {
               </ul>
             </div>
             <div className="col-6 col-lg-2">
-              <h6 className="text-gold text-uppercase small fw-bold mb-3">Quick Links &amp; Legal</h6>
+              <h6 className="text-gold text-uppercase small fw-bold mb-3">{t.footerLegal}</h6>
               <ul className="list-unstyled small d-flex flex-column gap-2">
                 <li><Link className="text-white-50 text-decoration-none" to="/verify-certificate">Verify Certificate</Link></li>
                 <li><Link className="text-white-50 text-decoration-none" to="/privacy-policy">Privacy Policy</Link></li>
@@ -253,21 +300,24 @@ export default function PublicLayout() {
       <nav className="public-mobile-dock" aria-label="Mobile Website Quick Dock">
         <NavLink to="/" end className={({ isActive }) => `text-decoration-none text-center small px-2 ${isActive ? 'text-primary fw-bold' : 'text-secondary'}`}>
           <i className="bi bi-house-door d-block fs-5" />
-          <span style={{ fontSize: '0.68rem' }}>Home</span>
+          <span style={{ fontSize: '0.68rem' }}>{t.mobileHome}</span>
         </NavLink>
         <NavLink to="/academics" className={({ isActive }) => `text-decoration-none text-center small px-2 ${isActive ? 'text-primary fw-bold' : 'text-secondary'}`}>
           <i className="bi bi-journal-bookmark d-block fs-5" />
-          <span style={{ fontSize: '0.68rem' }}>Academics</span>
+          <span style={{ fontSize: '0.68rem' }}>{t.mobileAcademics}</span>
         </NavLink>
         <NavLink to="/admissions/apply" className={({ isActive }) => `text-decoration-none text-center small px-2 ${isActive ? 'text-primary fw-bold' : 'text-secondary'}`}>
           <i className="bi bi-file-earmark-plus d-block fs-5" />
-          <span style={{ fontSize: '0.68rem' }}>Apply</span>
+          <span style={{ fontSize: '0.68rem' }}>{t.mobileApply}</span>
         </NavLink>
         <NavLink to="/contact" className={({ isActive }) => `text-decoration-none text-center small px-2 ${isActive ? 'text-primary fw-bold' : 'text-secondary'}`}>
           <i className="bi bi-telephone d-block fs-5" />
-          <span style={{ fontSize: '0.68rem' }}>Contact</span>
+          <span style={{ fontSize: '0.68rem' }}>{t.mobileContact}</span>
         </NavLink>
       </nav>
+
+      {/* Bottom-Right AI Assistant Bot */}
+      <CampusAiAssistant />
     </div>
   );
 }

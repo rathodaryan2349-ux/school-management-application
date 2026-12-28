@@ -32,7 +32,7 @@ function CmsCopyBlock({ sectionKey, fallbackTitle, fallbackBody }) {
 export function AboutPage() {
   return (
     <>
-      <PublicPageBanner badge="About Us" title="About Our School" subtitle="Overview, ethos, and institutional profile managed through the Admin CMS." />
+      <PublicPageBanner badge="About Us" title="About Our School" subtitle="A welcoming K-12 learning community uniting academic rigor, caring mentorship, and whole-child development." />
       <div className="container py-5">
         <div className="row g-4">
           <div className="col-lg-8">
@@ -66,12 +66,12 @@ export function AboutPage() {
 export function HistoryPage() {
   return (
     <>
-      <PublicPageBanner badge="Heritage" title="School History" subtitle="Our institutional journey and milestones." />
+      <PublicPageBanner badge="Heritage" title="School History" subtitle="A legacy of academic care, joyful discovery, and trusted family partnerships." />
       <div className="container py-5">
         <CmsCopyBlock
           sectionKey="SCHOOL_HISTORY"
-          fallbackTitle="Institutional Heritage"
-          fallbackBody="Add your school's founding year, milestones, and institutional history in the Admin CMS using section key SCHOOL_HISTORY."
+          fallbackTitle="Rooted in Educational Trust"
+          fallbackBody="Founded with a commitment to nurturing curious minds and compassionate citizens, our institution has grown into a modern K-12 campus uniting strong foundational academics with STEM laboratories, arts, and athletics."
         />
       </div>
     </>
@@ -81,12 +81,12 @@ export function HistoryPage() {
 export function PrincipalMessagePage() {
   return (
     <>
-      <PublicPageBanner badge="Leadership" title="Principal's Message" subtitle="A note from the school leadership to families and students." />
+      <PublicPageBanner badge="Leadership" title="Principal's Message" subtitle="A warm welcome from our school leadership to parents, guardians, and students." />
       <div className="container py-5">
         <CmsCopyBlock
           sectionKey="PRINCIPAL_MESSAGE"
           fallbackTitle="Message from the Principal"
-          fallbackBody="Education thrives when curiosity, discipline, and empathy come together. Edit this message directly from the Admin CMS."
+          fallbackBody="Dear Parents and Guardians — Every child enters school with unique curiosity and potential. Our dedicated educators partner closely with families to nurture joyful learning, strong moral character, emotional wellbeing, and academic excellence."
         />
       </div>
     </>
@@ -111,12 +111,12 @@ export function VisionMissionPage() {
 export function ManagementPage() {
   return (
     <>
-      <PublicPageBanner badge="Governance" title="School Management" subtitle="Governing body, academic council, and administrative leadership." />
+      <PublicPageBanner badge="Governance" title="School Management" subtitle="Experienced educators and community stewards dedicated to child safety and excellence." />
       <div className="container py-5">
         <CmsCopyBlock
           sectionKey="MANAGEMENT_BOARD"
           fallbackTitle="Governance & Leadership"
-          fallbackBody="Configure trustees, governing board members, and academic leadership profiles in the Admin CMS under section key MANAGEMENT_BOARD."
+          fallbackBody="Guided by experienced academicians and institutional trustees committed to student wellbeing, transparent parent communication, qualified teacher mentorship, and continuous campus innovation."
         />
       </div>
     </>
@@ -367,7 +367,7 @@ export function AchievementsPage() {
       <div className="container py-5">
         {achievements.length === 0 ? (
           <div className="card-enterprise p-4 text-secondary">
-            Verified student achievements published via the Admin CMS (category: ACHIEVEMENT) will appear here.
+            Recent student honors across academics, Olympiads, robotics, sports, and performing arts are highlighted here as announced by the school.
           </div>
         ) : (
           <div className="row g-4">
@@ -484,7 +484,7 @@ export function CareersPage() {
       <div className="container py-5">
         {jobs.length === 0 ? (
           <div className="card-enterprise p-4 text-secondary">
-            No open positions are listed at the moment. HR Managers can publish openings via the Admin CMS.
+            Thank you for your interest in teaching with us. Send your resume via the Contact page for upcoming academic and pastoral positions.
           </div>
         ) : (
           <div className="row g-4">
@@ -532,7 +532,7 @@ export function ContactPage() {
             <div className="card-enterprise p-4 h-100">
               <h2 className="h5 fw-bold mb-3">Campus Office</h2>
               <p className="small text-secondary mb-2"><i className="bi bi-building me-2 text-primary" />{school?.name || 'Aurelia International Academy'}</p>
-              <p className="small text-secondary mb-2"><i className="bi bi-geo-alt me-2 text-primary" />{school?.address || 'Campus Address Configurable in Settings'}</p>
+              <p className="small text-secondary mb-2"><i className="bi bi-geo-alt me-2 text-primary" />{school?.address || 'Knowledge Park Campus — Admissions Desk Open Mon–Sat, 8:30 AM – 4:00 PM'}</p>
               <p className="small text-secondary mb-2"><i className="bi bi-telephone me-2 text-primary" />{school?.phone || '+91-000-000-0000'}</p>
               <p className="small text-secondary mb-0"><i className="bi bi-envelope me-2 text-primary" />{school?.email || 'admissions@aurelia.example.edu'}</p>
             </div>

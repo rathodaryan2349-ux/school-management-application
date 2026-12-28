@@ -24,7 +24,7 @@ import java.util.UUID;
 public class FileStorageService {
 
     private static final Set<String> ALLOWED_EXTENSIONS = Set.of(
-            "pdf", "png", "jpg", "jpeg", "webp", "doc", "docx", "xls", "xlsx", "csv"
+            "pdf", "png", "jpg", "jpeg", "webp", "doc", "docx", "xls", "xlsx", "csv", "glb", "gltf"
     );
 
     private static final Set<String> ALLOWED_MIME_TYPES = Set.of(
@@ -37,7 +37,10 @@ public class FileStorageService {
             "application/vnd.ms-excel",
             "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
             "text/csv",
-            "text/plain"
+            "text/plain",
+            "model/gltf-binary",
+            "model/gltf+json",
+            "application/octet-stream"
     );
 
     private final Path rootLocation;
@@ -74,8 +77,12 @@ public class FileStorageService {
         }
 
         String contentType = file.getContentType();
+        String lowerExt = extension.toLowerCase();
         if (contentType == null || !ALLOWED_MIME_TYPES.contains(contentType.toLowerCase())) {
             throw new BusinessRuleException("Unsupported file MIME type: " + contentType);
+        }
+        if ("application/octet-stream".equalsIgnoreCase(contentType) && !"glb".equals(lowerExt) && !"gltf".equals(lowerExt)) {
+            throw new BusinessRuleException("Binary stream uploads are only permitted for GLB/GLTF 3D models");
         }
 
         String safeSubDir = subDirectory.replaceAll("[^a-zA-Z0-9_-]", "");

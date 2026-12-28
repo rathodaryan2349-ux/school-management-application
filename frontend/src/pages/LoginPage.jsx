@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { extractErrorMessage } from '../api/client';
@@ -23,6 +23,14 @@ export default function LoginPage() {
   const { login } = useAuth();
   const { theme, toggleTheme } = useTheme();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const portalParam = (searchParams.get('portal') || '').toLowerCase();
+  const portalLabelMap = {
+    student: 'Student Portal',
+    parent: 'Parent Portal',
+    staff: 'Staff Portal',
+  };
+  const activePortalLabel = portalLabelMap[portalParam] || 'Portal Access';
   const [loginInput, setLoginInput] = useState('');
   const [password, setPassword] = useState('');
   const [showPass, setShowPass] = useState(false);
@@ -73,8 +81,8 @@ export default function LoginPage() {
               </div>
 
               <div className="card-enterprise p-4 p-md-5">
-                <span className="section-eyebrow">Portal Access</span>
-                <h1 className="h3 fw-bold mt-1 mb-1">Sign in to ERP Portal</h1>
+                <span className="section-eyebrow">{activePortalLabel}</span>
+                <h1 className="h3 fw-bold mt-1 mb-1">Sign in to {portalLabelMap[portalParam] || 'ERP Portal'}</h1>
                 <p className="text-secondary small mb-4">Use your institutional username or email address.</p>
 
                 {error && <div className="alert alert-danger small">{error}</div>}

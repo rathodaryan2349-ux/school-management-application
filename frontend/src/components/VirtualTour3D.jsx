@@ -60,10 +60,10 @@ export default function VirtualTour3D({ schoolName, onSkipToSections }) {
 
   const needsRenderRef = useRef(true);
 
-  const scrollToProgress = (progressRatio) => {
+    const scrollToProgress = (progressRatio) => {
     const el = containerRef.current;
     if (!el) return;
-    const headerOffset = 60;
+    const headerOffset = 64;
     const rect = el.getBoundingClientRect();
     const containerTop = window.scrollY + rect.top;
     const stageH = Math.max(window.innerHeight - headerOffset, 300);
@@ -122,8 +122,8 @@ export default function VirtualTour3D({ schoolName, onSkipToSections }) {
     host.appendChild(renderer.domElement);
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x132b4a);
-    scene.fog = new THREE.FogExp2(0x132b4a, 0.0068);
+    scene.background = new THREE.Color(0x13274c);
+    scene.fog = new THREE.FogExp2(0x1a3566, 0.0052);
 
     const getAdaptiveFov = (w, h) => {
       const aspect = w / Math.max(h, 1);
@@ -145,15 +145,15 @@ export default function VirtualTour3D({ schoolName, onSkipToSections }) {
       return obj;
     };
 
-    // Sky Gradient Dome
+    // Sky Gradient Dome (Midnight Indigo -> Royal Azure -> Luminous Sky Blue, no muddy brown mix)
     const skyGeo = track(new THREE.SphereGeometry(180, isMobile ? 16 : 24, isMobile ? 12 : 16));
     const skyMat = track(new THREE.ShaderMaterial({
       side: THREE.BackSide,
       depthWrite: false,
       uniforms: {
-        topColor: { value: new THREE.Color(0x0b1c33) },
-        midColor: { value: new THREE.Color(0x1d4b82) },
-        horizonColor: { value: new THREE.Color(0xd6b978) },
+        topColor: { value: new THREE.Color(0x0b1736) },
+        midColor: { value: new THREE.Color(0x1e4da8) },
+        horizonColor: { value: new THREE.Color(0x7fb3e8) },
       },
       vertexShader: `
         varying vec3 vWorldPos;
@@ -178,28 +178,28 @@ export default function VirtualTour3D({ schoolName, onSkipToSections }) {
     }));
     scene.add(new THREE.Mesh(skyGeo, skyMat));
 
-    const limestoneMat = track(new THREE.MeshStandardMaterial({ color: 0xf4efe6, roughness: 0.7, metalness: 0.05 }));
-    const navyMat = track(new THREE.MeshStandardMaterial({ color: 0x102744, roughness: 0.42, metalness: 0.28 }));
-    const goldMat = track(new THREE.MeshStandardMaterial({ color: 0xd6b978, roughness: 0.26, metalness: 0.82 }));
-    const royalMat = track(new THREE.MeshStandardMaterial({ color: 0x1e5eff, roughness: 0.32, metalness: 0.3 }));
-    const woodMat = track(new THREE.MeshStandardMaterial({ color: 0x824f31, roughness: 0.56, metalness: 0.08 }));
-    const floorTileMat = track(new THREE.MeshStandardMaterial({ color: 0xeaf0f7, roughness: 0.22, metalness: 0.14 }));
-    const grassMat = track(new THREE.MeshStandardMaterial({ color: 0x1e824c, roughness: 0.86 }));
-    const darkMetalMat = track(new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.38, metalness: 0.62 }));
+    const limestoneMat = track(new THREE.MeshStandardMaterial({ color: 0xf7f3eb, roughness: 0.65, metalness: 0.04 }));
+    const navyMat = track(new THREE.MeshStandardMaterial({ color: 0x0f1e3a, roughness: 0.38, metalness: 0.32 }));
+    const goldMat = track(new THREE.MeshStandardMaterial({ color: 0xe0be72, roughness: 0.24, metalness: 0.82 }));
+    const royalMat = track(new THREE.MeshStandardMaterial({ color: 0x245bdb, roughness: 0.3, metalness: 0.32 }));
+    const woodMat = track(new THREE.MeshStandardMaterial({ color: 0x855033, roughness: 0.52, metalness: 0.08 }));
+    const floorTileMat = track(new THREE.MeshStandardMaterial({ color: 0xeff4fa, roughness: 0.2, metalness: 0.16 }));
+    const grassMat = track(new THREE.MeshStandardMaterial({ color: 0x1b834e, roughness: 0.84 }));
+    const darkMetalMat = track(new THREE.MeshStandardMaterial({ color: 0x18243b, roughness: 0.35, metalness: 0.62 }));
     const glassMat = track(new THREE.MeshLambertMaterial({
-      color: 0xa5d8ff,
+      color: 0x9bd0ff,
       transparent: true,
-      opacity: 0.26,
+      opacity: 0.28,
       depthWrite: false,
     }));
 
     const registerPhotoFrame = () => {};
 
-    scene.add(new THREE.HemisphereLight(0xf8fafc, 0x334155, 1.85));
+    scene.add(new THREE.HemisphereLight(0xf1f6ff, 0x24344d, 2.0));
 
-    const sunLight = new THREE.DirectionalLight(0xfff5e0, 1.25);
+    const sunLight = new THREE.DirectionalLight(0xfff5de, 1.35);
     sunLight.position.set(22, 34, 42);
-    const fillLight = new THREE.DirectionalLight(0xe0f2fe, 0.55);
+    const fillLight = new THREE.DirectionalLight(0xc7dfff, 0.65);
     fillLight.position.set(-18, 16, -54);
     scene.add(sunLight, fillLight);
 
@@ -214,6 +214,26 @@ export default function VirtualTour3D({ schoolName, onSkipToSections }) {
     walkway.position.set(0, 0.02, 38);
     walkway.receiveShadow = true;
     scene.add(walkway);
+
+    // Crisp navy stone curbs & golden bollard lights flanking the entrance promenade
+    const bollardLightMat = track(new THREE.MeshStandardMaterial({ color: 0xfef3c7, emissive: 0xfbbf24, emissiveIntensity: 1.0 }));
+    const curbGeo = track(new THREE.BoxGeometry(0.28, 0.14, 46));
+    [-4.22, 4.22].forEach((cx) => {
+      const curb = new THREE.Mesh(curbGeo, navyMat);
+      curb.position.set(cx, 0.06, 38);
+      scene.add(curb);
+    });
+    const bollardPostGeo = track(new THREE.CylinderGeometry(0.09, 0.11, 0.72, 10));
+    const bollardCapGeo = track(new THREE.CylinderGeometry(0.11, 0.11, 0.16, 10));
+    [24, 30, 36, 42].forEach((bz) => {
+      [-4.22, 4.22].forEach((bx) => {
+        const post = new THREE.Mesh(bollardPostGeo, darkMetalMat);
+        post.position.set(bx, 0.44, bz);
+        const cap = new THREE.Mesh(bollardCapGeo, bollardLightMat);
+        cap.position.set(bx, 0.86, bz);
+        scene.add(post, cap);
+      });
+    });
 
     for (let step = 0; step < 3; step++) {
       const s = new THREE.Mesh(track(new THREE.BoxGeometry(10.4 - step * 0.6, 0.16, 1.8)), floorTileMat);
@@ -272,29 +292,55 @@ export default function VirtualTour3D({ schoolName, onSkipToSections }) {
     });
 
     const windowGlowMat = track(new THREE.MeshStandardMaterial({
-      color: 0xbae6fd,
+      color: 0xcce8ff,
       emissive: 0x38bdf8,
-      emissiveIntensity: 0.5,
-      roughness: 0.2,
+      emissiveIntensity: 0.38,
+      roughness: 0.16,
+      metalness: 0.2,
     }));
+    const winFrameGeo = track(new THREE.BoxGeometry(2.58, 2.48, 0.14));
+    const winPaneGeo = track(new THREE.BoxGeometry(2.26, 2.16, 0.2));
+    const winSillGeo = track(new THREE.BoxGeometry(2.74, 0.16, 0.32));
+    const winBarHGeo = track(new THREE.BoxGeometry(2.3, 0.08, 0.24));
+    const winBarVGeo = track(new THREE.BoxGeometry(0.08, 2.2, 0.24));
     [-16.8, -12.8, -8.8, 8.8, 12.8, 16.8].forEach((wx) => {
       [3.3, 7.8].forEach((wy) => {
-        const win = new THREE.Mesh(track(new THREE.BoxGeometry(2.3, 2.2, 0.2)), windowGlowMat);
+        const frame = new THREE.Mesh(winFrameGeo, navyMat);
+        frame.position.set(wx, wy, 19.99);
+        const win = new THREE.Mesh(winPaneGeo, windowGlowMat);
         win.position.set(wx, wy, 20.04);
-        scene.add(win);
+        const sill = new THREE.Mesh(winSillGeo, goldMat);
+        sill.position.set(wx, wy - 1.24, 20.08);
+        const barH = new THREE.Mesh(winBarHGeo, navyMat);
+        barH.position.set(wx, wy, 20.06);
+        const barV = new THREE.Mesh(winBarVGeo, navyMat);
+        barV.position.set(wx, wy, 20.06);
+        scene.add(frame, win, sill, barH, barV);
       });
     });
 
     const trunkMat = track(new THREE.MeshStandardMaterial({ color: 0x5c3d28, roughness: 0.9 }));
-    const foliageMat = track(new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.85 }));
+    const foliageMat = track(new THREE.MeshStandardMaterial({ color: 0x167940, roughness: 0.82 }));
+    const foliageBrightMat = track(new THREE.MeshStandardMaterial({ color: 0x229954, roughness: 0.78 }));
+    const hedgeMat = track(new THREE.MeshStandardMaterial({ color: 0x156e3a, roughness: 0.85 }));
+    const hedgeGeo = track(new THREE.BoxGeometry(3.8, 0.68, 0.95));
+    [-7.2, 7.2].forEach((hx) => {
+      const hedge = new THREE.Mesh(hedgeGeo, hedgeMat);
+      hedge.position.set(hx, 0.34, 21.0);
+      scene.add(hedge);
+    });
+    const trunkGeo = track(new THREE.CylinderGeometry(0.24, 0.34, 2.5, 10));
+    const lowerCrownGeo = track(new THREE.SphereGeometry(1.75, 14, 12));
+    const upperCrownGeo = track(new THREE.SphereGeometry(1.35, 14, 12));
     [[-12, 27], [12, 27], [-15, 37], [15, 37], [-9.5, 45], [9.5, 45]].forEach(([tx, tz]) => {
-      const trunk = new THREE.Mesh(track(new THREE.CylinderGeometry(0.26, 0.36, 2.5, 8)), trunkMat);
+      const trunk = new THREE.Mesh(trunkGeo, trunkMat);
       trunk.position.set(tx, 1.25, tz);
-      trunk.castShadow = true;
-      const crown = new THREE.Mesh(track(new THREE.DodecahedronGeometry(1.9)), foliageMat);
-      crown.position.set(tx, 3.4, tz);
-      crown.castShadow = true;
-      scene.add(trunk, crown);
+      const lowerCrown = new THREE.Mesh(lowerCrownGeo, foliageMat);
+      lowerCrown.scale.set(1.05, 0.92, 1.05);
+      lowerCrown.position.set(tx, 3.25, tz);
+      const upperCrown = new THREE.Mesh(upperCrownGeo, foliageBrightMat);
+      upperCrown.position.set(tx + 0.35, 4.35, tz - 0.25);
+      scene.add(trunk, lowerCrown, upperCrown);
     });
     [-5.8, 5.8].forEach((fx) => {
       const pole = new THREE.Mesh(track(new THREE.CylinderGeometry(0.07, 0.09, 8.5, 10)), goldMat);
@@ -915,7 +961,7 @@ export default function VirtualTour3D({ schoolName, onSkipToSections }) {
 
     const trigger = ScrollTrigger.create({
       trigger: container,
-      start: 'top 60px',
+      start: 'top 64px',
       end: 'bottom bottom',
       scrub: true,
       onUpdate: (self) => {
@@ -1035,14 +1081,17 @@ export default function VirtualTour3D({ schoolName, onSkipToSections }) {
     <section
       ref={containerRef}
       className="position-relative"
-      style={{ height: webglReady ? (isPortraitMobile ? '290vh' : '340vh') : 'auto' }}
+      style={{
+        height: webglReady ? (isPortraitMobile ? '280vh' : '320vh') : 'auto',
+        backgroundColor: '#0b1c33',
+      }}
     >
       <div
         ref={stageRef}
-        className={`w-100 overflow-hidden ${webglReady ? 'tour-sticky-stage hero-academy' : ''}`}
+        className={`w-100 overflow-hidden ${webglReady ? 'tour-sticky-stage' : ''}`}
         style={
           webglReady
-            ? undefined
+            ? { backgroundColor: '#0b1c33' }
             : { position: 'relative', minHeight: '90vh' }
         }
       >
@@ -1076,20 +1125,20 @@ export default function VirtualTour3D({ schoolName, onSkipToSections }) {
           </div>
         )}
 
-        {/* Pure Opening Hero — disappears completely as soon as parent scrolls; NO floating room box or options! */}
+        {/* Pure Opening Hero — disappears completely as soon as parent scrolls; crisp readability contrast */}
         {webglReady && showHeroOverlay && (
           <div
             className="position-absolute top-0 start-0 w-100 h-100 d-flex flex-column justify-content-between p-3 p-md-5"
             style={{
               zIndex: 12,
-              background: 'linear-gradient(to bottom, rgba(11,28,51,0.52) 0%, rgba(11,28,51,0.04) 45%, rgba(11,28,51,0.72) 100%)',
+              background: 'linear-gradient(to bottom, rgba(9,19,38,0.68) 0%, rgba(9,19,38,0.08) 42%, rgba(9,19,38,0.12) 68%, rgba(9,19,38,0.78) 100%)',
               pointerEvents: 'none',
             }}
           >
-            <div className="text-center text-white mt-3 pt-2" style={{ pointerEvents: 'auto' }}>
+            <div className="text-center text-white mt-2 pt-1" style={{ pointerEvents: 'auto' }}>
               <div className="d-inline-flex align-items-center gap-2 tour-glass-pill px-4 py-1 mb-2">
                 <span className="status-dot" />
-                <span className="text-gold small fw-bold text-uppercase" style={{ letterSpacing: '0.12em' }}>
+                <span className="text-gold small fw-bold text-uppercase" style={{ letterSpacing: '0.14em' }}>
                   {schoolName}
                 </span>
               </div>
@@ -1101,7 +1150,7 @@ export default function VirtualTour3D({ schoolName, onSkipToSections }) {
               </p>
             </div>
 
-            <div className="text-center text-white tour-hero-cta mb-3 pb-2" style={{ pointerEvents: 'auto' }}>
+            <div className="text-center text-white tour-hero-cta mb-2 pb-1" style={{ pointerEvents: 'auto' }}>
               <button
                 type="button"
                 className="btn btn-gold btn-lg rounded-pill px-5 shadow mb-2"
@@ -1109,8 +1158,10 @@ export default function VirtualTour3D({ schoolName, onSkipToSections }) {
               >
                 <i className="bi bi-compass me-2" />Start Exploring
               </button>
-              <div className="small text-white-50">
-                Scroll down to walk inside the school
+              <div>
+                <span className="d-inline-block small text-white fw-medium px-3 py-1 rounded-pill" style={{ background: 'rgba(9, 19, 38, 0.56)', backdropFilter: 'blur(8px)' }}>
+                  Scroll down to walk inside the school
+                </span>
               </div>
             </div>
           </div>

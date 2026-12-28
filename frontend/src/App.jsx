@@ -2,6 +2,7 @@ import React, { Suspense, lazy } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
 import { ThemeProvider } from './context/ThemeContext';
+import { LanguageProvider } from './context/LanguageContext';
 import PublicLayout from './layouts/PublicLayout';
 import ErpLayout from './layouts/ErpLayout';
 import ProtectedRoute from './routes/ProtectedRoute';
@@ -67,6 +68,7 @@ const VisitorsModule = lazyNamed(erpRouteImports['/erp/visitors'], 'VisitorsModu
 const CertificatesModule = lazyNamed(erpRouteImports['/erp/certificates'], 'CertificatesModule');
 const CommunicationModule = lazyNamed(erpRouteImports['/erp/communication'], 'CommunicationModule');
 const CmsModule = lazyNamed(erpRouteImports['/erp/cms'], 'CmsModule');
+const TourAdminModule = lazy(erpRouteImports['/erp/tour']);
 const SystemAdminModule = lazyNamed(erpRouteImports['/erp/admin'], 'SystemAdminModule');
 const ProfileModule = lazyNamed(erpRouteImports['/erp/profile'], 'ProfileModule');
 
@@ -77,6 +79,7 @@ function LazyWrap({ children }) {
 export default function App() {
   return (
     <ThemeProvider>
+      <LanguageProvider>
       <AuthProvider>
       <BrowserRouter>
         <Routes>
@@ -144,6 +147,7 @@ export default function App() {
             <Route path="certificates" element={<LazyWrap><CertificatesModule /></LazyWrap>} />
             <Route path="communication" element={<LazyWrap><CommunicationModule /></LazyWrap>} />
             <Route path="cms" element={<LazyWrap><CmsModule /></LazyWrap>} />
+            <Route path="tour" element={<LazyWrap><TourAdminModule /></LazyWrap>} />
             <Route path="admin" element={<LazyWrap><SystemAdminModule /></LazyWrap>} />
             <Route path="profile" element={<LazyWrap><ProfileModule /></LazyWrap>} />
           </Route>
@@ -152,6 +156,7 @@ export default function App() {
         </Routes>
       </BrowserRouter>
       </AuthProvider>
+      </LanguageProvider>
     </ThemeProvider>
   );
 }
