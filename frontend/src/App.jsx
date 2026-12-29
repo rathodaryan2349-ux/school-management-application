@@ -6,6 +6,7 @@ import { LanguageProvider } from './context/LanguageContext';
 import PublicLayout from './layouts/PublicLayout';
 import ErpLayout from './layouts/ErpLayout';
 import StudentLayout from './layouts/StudentLayout';
+import TeacherLayout from './layouts/TeacherLayout';
 import ProtectedRoute from './routes/ProtectedRoute';
 import { LoadingSkeleton } from './components/UiComponents';
 import HomePage from './pages/public/HomePage';
@@ -79,6 +80,33 @@ const StudentCertificatesPage = lazyNamed(loadStudentCommunicationOps, 'StudentC
 const StudentLeavePage = lazyNamed(loadStudentCommunicationOps, 'StudentLeavePage');
 const StudentSupportPage = lazyNamed(loadStudentCommunicationOps, 'StudentSupportPage');
 const StudentSettingsPage = lazyNamed(loadStudentCommunicationOps, 'StudentSettingsPage');
+
+const loadTeacherClassesStudents = () => import('./teacher/TeacherClassesStudentsPages');
+const loadTeacherAcademicOps = () => import('./teacher/TeacherAcademicOpsPages');
+const loadTeacherExamsAnalytics = () => import('./teacher/TeacherExamsMarksAnalyticsPages');
+const loadTeacherCommsPersonal = () => import('./teacher/TeacherCommsPersonalPages');
+
+const TeacherDashboardPage = lazy(() => import('./teacher/TeacherDashboardPage'));
+const TeacherProfilePage = lazy(() => import('./teacher/TeacherProfilePage'));
+const TeacherClassesPage = lazyNamed(loadTeacherClassesStudents, 'TeacherClassesPage');
+const TeacherStudentsPage = lazyNamed(loadTeacherClassesStudents, 'TeacherStudentsPage');
+const TeacherAttendancePage = lazy(() => import('./teacher/TeacherAttendancePage'));
+const TeacherTimetablePage = lazyNamed(loadTeacherAcademicOps, 'TeacherTimetablePage');
+const TeacherHomeworkPage = lazyNamed(loadTeacherAcademicOps, 'TeacherHomeworkPage');
+const TeacherEvaluationPage = lazyNamed(loadTeacherAcademicOps, 'TeacherEvaluationPage');
+const TeacherStudyMaterialsPage = lazyNamed(loadTeacherAcademicOps, 'TeacherStudyMaterialsPage');
+const TeacherLessonPlanningPage = lazyNamed(loadTeacherAcademicOps, 'TeacherLessonPlanningPage');
+const TeacherExaminationsPage = lazyNamed(loadTeacherExamsAnalytics, 'TeacherExaminationsPage');
+const TeacherMarksGradesPage = lazyNamed(loadTeacherExamsAnalytics, 'TeacherMarksGradesPage');
+const TeacherAnalyticsPages = lazyNamed(loadTeacherExamsAnalytics, 'TeacherAnalyticsPages');
+const TeacherCommunicationPage = lazyNamed(loadTeacherCommsPersonal, 'TeacherCommunicationPage');
+const TeacherAnnouncementsPage = lazyNamed(loadTeacherCommsPersonal, 'TeacherAnnouncementsPage');
+const TeacherEventsCalendarPage = lazyNamed(loadTeacherCommsPersonal, 'TeacherEventsCalendarPage');
+const TeacherLeaveApplicationPage = lazyNamed(loadTeacherCommsPersonal, 'TeacherLeaveApplicationPage');
+const TeacherSalaryPayslipsPage = lazyNamed(loadTeacherCommsPersonal, 'TeacherSalaryPayslipsPage');
+const TeacherNotificationsPage = lazyNamed(loadTeacherCommsPersonal, 'TeacherNotificationsPage');
+const TeacherSupportPage = lazyNamed(loadTeacherCommsPersonal, 'TeacherSupportPage');
+const TeacherSettingsPage = lazyNamed(loadTeacherCommsPersonal, 'TeacherSettingsPage');
 const StudentsModule = lazy(erpRouteImports['/erp/students']);
 const AdmissionsModule = lazy(erpRouteImports['/erp/admissions']);
 const StaffModule = lazy(erpRouteImports['/erp/staff']);
@@ -177,6 +205,39 @@ export default function App() {
             <Route path="leave" element={<LazyWrap><StudentLeavePage /></LazyWrap>} />
             <Route path="support" element={<LazyWrap><StudentSupportPage /></LazyWrap>} />
             <Route path="settings" element={<LazyWrap><StudentSettingsPage /></LazyWrap>} />
+          </Route>
+
+          {/* Dedicated Premium Teacher Portal (23 Sidebar Navigation Modules + Logout) */}
+          <Route
+            path="/teacher"
+            element={
+              <ProtectedRoute roles={['TEACHER']}>
+                <TeacherLayout />
+              </ProtectedRoute>
+            }
+          >
+            <Route index element={<LazyWrap><TeacherDashboardPage /></LazyWrap>} />
+            <Route path="profile" element={<LazyWrap><TeacherProfilePage /></LazyWrap>} />
+            <Route path="classes" element={<LazyWrap><TeacherClassesPage /></LazyWrap>} />
+            <Route path="students" element={<LazyWrap><TeacherStudentsPage /></LazyWrap>} />
+            <Route path="attendance" element={<LazyWrap><TeacherAttendancePage /></LazyWrap>} />
+            <Route path="timetable" element={<LazyWrap><TeacherTimetablePage /></LazyWrap>} />
+            <Route path="homework" element={<LazyWrap><TeacherHomeworkPage /></LazyWrap>} />
+            <Route path="evaluations" element={<LazyWrap><TeacherEvaluationPage /></LazyWrap>} />
+            <Route path="examinations" element={<LazyWrap><TeacherExaminationsPage /></LazyWrap>} />
+            <Route path="marks" element={<LazyWrap><TeacherMarksGradesPage /></LazyWrap>} />
+            <Route path="materials" element={<LazyWrap><TeacherStudyMaterialsPage /></LazyWrap>} />
+            <Route path="lessons" element={<LazyWrap><TeacherLessonPlanningPage /></LazyWrap>} />
+            <Route path="performance" element={<LazyWrap><TeacherAnalyticsPages mode="CLASS" /></LazyWrap>} />
+            <Route path="progress" element={<LazyWrap><TeacherAnalyticsPages mode="STUDENT" /></LazyWrap>} />
+            <Route path="communication" element={<LazyWrap><TeacherCommunicationPage /></LazyWrap>} />
+            <Route path="announcements" element={<LazyWrap><TeacherAnnouncementsPage /></LazyWrap>} />
+            <Route path="events" element={<LazyWrap><TeacherEventsCalendarPage /></LazyWrap>} />
+            <Route path="leave" element={<LazyWrap><TeacherLeaveApplicationPage /></LazyWrap>} />
+            <Route path="salary" element={<LazyWrap><TeacherSalaryPayslipsPage /></LazyWrap>} />
+            <Route path="notifications" element={<LazyWrap><TeacherNotificationsPage /></LazyWrap>} />
+            <Route path="support" element={<LazyWrap><TeacherSupportPage /></LazyWrap>} />
+            <Route path="settings" element={<LazyWrap><TeacherSettingsPage /></LazyWrap>} />
           </Route>
 
           {/* Product B & C: School Management ERP & Responsive Portals */}

@@ -191,6 +191,15 @@ public class ExaminationService {
         List<GradeScale> scales = gradeScaleRepository.findBySchoolIdOrderByMinPercentageDesc(principal.getSchoolId());
 
         return entries.stream().map(dto -> {
+            Student student = studentRepository.findById(dto.studentId())
+                    .filter(s -> s.getSchoolId().equals(principal.getSchoolId()))
+                    .orElseThrow(() -> new ResourceNotFoundException("Student not found"));
+            if (securityGuard.isTeacherOnly(principal)) {
+                if (!securityGuard.canAccessStudent(principal, student.getId())
+                        || !securityGuard.canAccessSubjectForClass(principal, student.getCurrentClassId(), dto.subjectId())) {
+                    throw new UnauthorizedAccessException("Not authorized to enter marks for this student or subject");
+                }
+            }
             ExamMark mark = markRepository
                     .findByExaminationIdAndStudentIdAndSubjectId(exam.getId(), dto.studentId(), dto.subjectId())
                     .orElseGet(ExamMark::new);
@@ -204,6 +213,9 @@ public class ExaminationService {
             BigDecimal theory = dto.absent() ? BigDecimal.ZERO : nz(dto.theoryMarks());
             BigDecimal practical = dto.absent() ? BigDecimal.ZERO : nz(dto.practicalMarks());
             BigDecimal internal = dto.absent() ? BigDecimal.ZERO : nz(dto.internalMarks());
+            if (theory.compareTo(BigDecimal.ZERO) < 0 || practical.compareTo(BigDecimal.ZERO) < 0 || internal.compareTo(BigDecimal.ZERO) < 0) {
+                throw new BusinessRuleException("Negative marks are not permitted");
+            }
             BigDecimal total = theory.add(practical).add(internal);
             if (total.compareTo(maxMarks) > 0) {
                 throw new BusinessRuleException("Total marks cannot exceed max marks (" + maxMarks + ")");
@@ -270,6 +282,24 @@ public class ExaminationService {
     @Transactional(readOnly = true)
     public List<ExamMark> listExamMarks(UUID examId) {
         return markRepository.findByExaminationId(examId);
+    }
+
+    @Transactional(readOnly = true)
+    public List<ExamMark> listExamMarksForPrincipal(UserPrincipal principal, UUID examId) {
+        Examination exam = examRepository.findById(examId)
+                .filter(e -> e.getSchoolId().equals(principal.getSchoolId()))
+                .orElseThrow(() -> new ResourceNotFoundException("Examination not found"));
+        List<ExamMark> all = markRepository.findByExaminationId(exam.getId());
+        if (!securityGuard.isTeacherOnly(principal)) {
+            return all;
+        }
+        return all.stream().filter(m -> {
+            Student s = studentRepository.findById(m.getStudentId()).orElse(null);
+            return s != null
+                    && s.getCurrentClassId() != null
+                    && securityGuard.canAccessClass(principal, s.getCurrentClassId())
+                    && securityGuard.canAccessSubjectForClass(principal, s.getCurrentClassId(), m.getSubjectId());
+        }).toList();
     }
 
     private BigDecimal nz(BigDecimal v) {

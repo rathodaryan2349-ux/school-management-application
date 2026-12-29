@@ -34,6 +34,7 @@ export default function ErpLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
   const isPureStudent = user?.roles?.includes('STUDENT') && user.roles.every((r) => r === 'STUDENT');
+  const isPureTeacher = user?.roles?.includes('TEACHER') && !user.roles.some((r) => ['SUPER_ADMIN', 'SCHOOL_ADMIN', 'PRINCIPAL'].includes(r));
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
     try { return localStorage.getItem('school_erp_sidebar_collapsed') === '1'; } catch { return false; }
   });
@@ -82,6 +83,9 @@ export default function ErpLayout() {
 
   if (isPureStudent) {
     return <Navigate to="/student" replace />;
+  }
+  if (isPureTeacher) {
+    return <Navigate to="/teacher" replace />;
   }
 
   return (

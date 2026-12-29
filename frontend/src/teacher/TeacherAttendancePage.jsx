@@ -1,0 +1,381 @@
+import React, { useEffect, useState } from 'react';
+import { CalendarCheck2, CheckCheck, Edit3, History, Lock, Save, ShieldCheck, Users } from 'lucide-react';
+import apiClient, { extractErrorMessage } from '../api/client';
+import { EmptyState, LoadingSkeleton, PageHeader, StatusAlert, StatusBadge } from '../components/UiComponents';
+import { useDocumentTitle } from '../hooks/useDocumentTitle';
+
+const STATUS_OPTIONS = [
+  { value: 'PRESENT', label: 'Present', badge: 'success' },
+  { value: 'ABSENT', label: 'Absent', badge: 'danger' },
+  { value: 'LATE', label: 'Late', badge: 'warning' },
+  { value: 'LEAVE', label: 'On Leave', badge: 'info' },
+];
+
+export default function TeacherAttendancePage() {
+  useDocumentTitle('Attendance Management | Teacher Portal');
+  const [classes, setClasses] = useState([]);
+  const [sections, setSections] = useState([]);
+  const [subjects, setSubjects] = useState([]);
+  const [students, setStudents] = useState([]);
+  const [recordsMap, setRecordsMap] = useState({});
+  const [existingSubmitted, setExistingSubmitted] = useState(false);
+  const [editMode, setEditMode] = useState(false);
+  const [confirmOpen, setConfirmOpen] = useState(false);
+
+  const [classId, setClassId] = useState('');
+  const [sectionId, setSectionId] = useState('');
+  const [subjectId, setSubjectId] = useState('');
+  const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [historyDate, setHistoryDate] = useState('');
+  const [historyRows, setHistoryRows] = useState([]);
+
+  const [loading, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState('');
+  const [success, setSuccess] = useState('');
+
+  useEffect(() => {
+    Promise.all([
+      apiClient.get('/teacher-portal/classes'),
+      apiClient.get('/academics/my-classes'),
+      apiClient.get('/academics/sections'),
+      apiClient.get('/academics/subjects'),
+    ])
+      .then(([tcRes, clsRes, secRes, subRes]) => {
+        const allocs = tcRes.data?.data || [];
+        const myCls = clsRes.data?.data || [];
+        setClasses(myCls);
+        setSections(secRes.data?.data || []);
+        setSubjects(subRes.data?.data || []);
+        if (myCls.length > 0) {
+          setClassId(myCls[0].id);
+          const firstAlloc = allocs.find((a) => a.classId === myCls[0].id);
+          if (firstAlloc?.sectionId) setSectionId(firstAlloc.sectionId);
+        }
+      })
+      .catch((err) => setError(extractErrorMessage(err, 'Failed to load attendance setup')))
+      .finally(() => setLoading(false));
+  }, []);
+
+  const loadRosterAndExisting = async (cid = classId, targetDate = date) => {
+    if (!cid || !targetDate) return;
+    setError('');
+    try {
+      const [stuRes, attRes] = await Promise.all([
+        apiClient.get('/teacher-portal/students', { params: { classId: cid } }),
+        apiClient.get(`/attendance/class/${cid}`, { params: { date: targetDate } }),
+      ]);
+      const roster = stuRes.data?.data || [];
+      const existing = attRes.data?.data || [];
+      setStudents(roster);
+
+      const hasExisting = existing.length > 0;
+      setExistingSubmitted(hasExisting);
+      setEditMode(!hasExisting);
+
+      const nextMap = {};
+      roster.forEach((st) => {
+        const match = existing.find((e) => e.studentId === st.id);
+        nextMap[st.id] = {
+          status: match ? match.status : 'PRESENT',
+          remarks: match?.remarks || '',
+        };
+      });
+      setRecordsMap(nextMap);
+    } catch (err) {
+      setError(extractErrorMessage(err, 'Failed to load class roster'));
+    }
+  };
+
+  useEffect(() => {
+    if (classId && date) {
+      loadRosterAndExisting(classId, date);
+    }
+  }, [classId, date]);
+
+  const loadHistory = async () => {
+    if (!classId || !historyDate) return;
+    try {
+      const res = await apiClient.get(`/attendance/class/${classId}`, { params: { date: historyDate } });
+      setHistoryRows(res.data?.data || []);
+    } catch (err) {
+      setError(extractErrorMessage(err, 'Failed to load attendance history'));
+    }
+  };
+
+  const setStudentStatus = (studentId, status) => {
+    if (existingSubmitted && !editMode) return;
+    setRecordsMap((prev) => ({
+      ...prev,
+      [studentId]: { ...(prev[studentId] || {}), status },
+    }));
+  };
+
+  const setStudentRemarks = (studentId, remarks) => {
+    if (existingSubmitted && !editMode) return;
+    setRecordsMap((prev) => ({
+      ...prev,
+      [studentId]: { ...(prev[studentId] || { status: 'PRESENT' }), remarks },
+    }));
+  };
+
+  const markAll = (status) => {
+    if (existingSubmitted && !editMode) return;
+    const next = {};
+    students.forEach((st) => {
+      next[st.id] = { status, remarks: recordsMap[st.id]?.remarks || '' };
+    });
+    setRecordsMap(next);
+  };
+
+  const handleFinalSubmit = async () => {
+    setSubmitting(true);
+    setError('');
+    setSuccess('');
+    try {
+      const records = students.map((st) => ({
+        studentId: st.id,
+        status: recordsMap[st.id]?.status || 'PRESENT',
+        remarks: recordsMap[st.id]?.remarks || '',
+      }));
+      await apiClient.post('/attendance/mark', {
+        classId,
+        sectionId: sectionId || null,
+        subjectId: subjectId || null,
+        date,
+        preventDuplicate: !existingSubmitted,
+        records,
+      });
+      setConfirmOpen(false);
+      setSuccess(`Attendance ${existingSubmitted ? 'updated' : 'submitted'} and audit-logged for ${date}.`);
+      await loadRosterAndExisting(classId, date);
+    } catch (err) {
+      setConfirmOpen(false);
+      setError(extractErrorMessage(err, 'Attendance submission failed'));
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const stats = students.reduce(
+    (acc, st) => {
+      const val = recordsMap[st.id]?.status || 'PRESENT';
+      if (val === 'PRESENT') acc.present++;
+      else if (val === 'ABSENT') acc.absent++;
+      else if (val === 'LATE') acc.late++;
+      else if (val === 'LEAVE') acc.leave++;
+      return acc;
+    },
+    { present: 0, absent: 0, late: 0, leave: 0 }
+  );
+
+  const classSections = sections.filter((s) => !classId || s.classId === classId);
+
+  if (loading) return <LoadingSkeleton rows={5} />;
+
+  return (
+    <div>
+      <PageHeader
+        title="Attendance Management"
+        subtitle="Mark daily or subject-wise attendance for assigned classes with duplicate prevention and audit trail."
+        actions={
+          existingSubmitted && !editMode ? (
+            <button type="button" className="btn btn-sm btn-outline-primary rounded-pill px-3 d-inline-flex align-items-center gap-1" onClick={() => setEditMode(true)}>
+              <Edit3 size={14} /> Enable Edit Mode
+            </button>
+          ) : null
+        }
+      />
+      <StatusAlert error={error} success={success} onDismiss={() => { setError(''); setSuccess(''); }} />
+
+      {/* Selection Bar */}
+      <div className="card-enterprise p-3 mb-4">
+        <div className="row g-2 align-items-end">
+          <div className="col-md-3">
+            <label className="form-label small fw-semibold mb-1">Class</label>
+            <select className="form-select form-select-sm" value={classId} onChange={(e) => setClassId(e.target.value)}>
+              {classes.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+            </select>
+          </div>
+          <div className="col-md-2">
+            <label className="form-label small fw-semibold mb-1">Section</label>
+            <select className="form-select form-select-sm" value={sectionId} onChange={(e) => setSectionId(e.target.value)}>
+              <option value="">All Sections</option>
+              {classSections.map((s) => <option key={s.id} value={s.id}>Section {s.name}</option>)}
+            </select>
+          </div>
+          <div className="col-md-3">
+            <label className="form-label small fw-semibold mb-1">Subject (Optional)</label>
+            <select className="form-select form-select-sm" value={subjectId} onChange={(e) => setSubjectId(e.target.value)}>
+              <option value="">Daily Homeroom Roll</option>
+              {subjects.map((sub) => <option key={sub.id} value={sub.id}>{sub.name}</option>)}
+            </select>
+          </div>
+          <div className="col-md-2">
+            <label className="form-label small fw-semibold mb-1">Date</label>
+            <input type="date" className="form-control form-control-sm" value={date} onChange={(e) => setDate(e.target.value)} />
+          </div>
+          <div className="col-md-2 d-grid">
+            <button type="button" className="btn btn-sm btn-outline-secondary" onClick={() => loadRosterAndExisting(classId, date)}>
+              Refresh Roll
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* Live Statistics */}
+      <div className="row g-3 mb-4">
+        <div className="col-6 col-md-2"><div className="card-enterprise p-3 text-center"><div className="small text-secondary">Total</div><div className="h4 fw-bold text-navy mb-0">{students.length}</div></div></div>
+        <div className="col-6 col-md-2"><div className="card-enterprise p-3 text-center"><div className="small text-secondary">Present</div><div className="h4 fw-bold text-success mb-0">{stats.present}</div></div></div>
+        <div className="col-6 col-md-2"><div className="card-enterprise p-3 text-center"><div className="small text-secondary">Absent</div><div className="h4 fw-bold text-danger mb-0">{stats.absent}</div></div></div>
+        <div className="col-6 col-md-3"><div className="card-enterprise p-3 text-center"><div className="small text-secondary">Late Arrivals</div><div className="h4 fw-bold text-warning mb-0">{stats.late}</div></div></div>
+        <div className="col-12 col-md-3"><div className="card-enterprise p-3 text-center"><div className="small text-secondary">On Leave</div><div className="h4 fw-bold text-primary mb-0">{stats.leave}</div></div></div>
+      </div>
+
+      {existingSubmitted && !editMode && (
+        <div className="alert alert-info d-flex align-items-center justify-content-between flex-wrap gap-2">
+          <div className="small fw-semibold d-flex align-items-center gap-2">
+            <Lock size={15} /> Attendance for {date} has already been submitted and locked to prevent duplicate entries.
+          </div>
+          <button type="button" className="btn btn-sm btn-outline-primary rounded-pill" onClick={() => setEditMode(true)}>
+            Modify Submitted Roll
+          </button>
+        </div>
+      )}
+
+      {students.length === 0 ? (
+        <EmptyState title="No students in selected class" description="Choose an assigned class to mark attendance." />
+      ) : (
+        <div className="card-enterprise p-0 overflow-hidden mb-4">
+          <div className="p-3 border-bottom d-flex flex-wrap justify-content-between align-items-center gap-2 surface-soft">
+            <div className="small fw-bold text-navy d-flex align-items-center gap-2">
+              <Users size={16} /> Bulk Class Action
+            </div>
+            <div className="d-flex flex-wrap gap-2">
+              <button type="button" disabled={existingSubmitted && !editMode} className="btn btn-sm btn-outline-success rounded-pill" onClick={() => markAll('PRESENT')}>
+                Mark All Present
+              </button>
+              <button type="button" disabled={existingSubmitted && !editMode} className="btn btn-sm btn-outline-danger rounded-pill" onClick={() => markAll('ABSENT')}>
+                Mark All Absent
+              </button>
+              <button
+                type="button"
+                disabled={(existingSubmitted && !editMode) || submitting}
+                className="btn btn-sm btn-royal rounded-pill px-4 d-inline-flex align-items-center gap-1"
+                onClick={() => setConfirmOpen(true)}
+              >
+                <CheckCheck size={15} /> {existingSubmitted ? 'Update Attendance' : 'Submit Attendance'}
+              </button>
+            </div>
+          </div>
+
+          <div className="table-responsive">
+            <table className="table table-hover align-middle mb-0">
+              <thead>
+                <tr>
+                  <th>Roll / Adm No</th>
+                  <th>Student Name</th>
+                  <th>Status</th>
+                  <th>Remarks</th>
+                </tr>
+              </thead>
+              <tbody>
+                {students.map((st) => {
+                  const current = recordsMap[st.id]?.status || 'PRESENT';
+                  return (
+                    <tr key={st.id}>
+                      <td className="small">
+                        <div className="fw-bold">{st.rollNumber || '—'}</div>
+                        <div className="text-secondary">{st.admissionNumber}</div>
+                      </td>
+                      <td className="fw-semibold small text-navy">{st.fullName}</td>
+                      <td>
+                        <div className="btn-group btn-group-sm" role="group">
+                          {STATUS_OPTIONS.map((opt) => (
+                            <button
+                              key={opt.value}
+                              type="button"
+                              disabled={existingSubmitted && !editMode}
+                              onClick={() => setStudentStatus(st.id, opt.value)}
+                              className={`btn ${current === opt.value ? `btn-${opt.badge}` : 'btn-outline-secondary'}`}
+                            >
+                              {opt.label}
+                            </button>
+                          ))}
+                        </div>
+                      </td>
+                      <td style={{ minWidth: 180 }}>
+                        <input
+                          className="form-control form-control-sm"
+                          disabled={existingSubmitted && !editMode}
+                          placeholder="Optional note..."
+                          value={recordsMap[st.id]?.remarks || ''}
+                          onChange={(e) => setStudentRemarks(st.id, e.target.value)}
+                        />
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* Attendance History Lookup */}
+      <div className="card-enterprise p-4">
+        <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+          <h2 className="h6 fw-bold mb-0 d-flex align-items-center gap-2"><History size={16} /> Attendance History Lookup</h2>
+          <div className="d-flex gap-2">
+            <input type="date" className="form-control form-control-sm" value={historyDate} onChange={(e) => setHistoryDate(e.target.value)} />
+            <button type="button" className="btn btn-sm btn-outline-primary text-nowrap" onClick={loadHistory}>View Date</button>
+          </div>
+        </div>
+        {historyRows.length === 0 ? (
+          <div className="small text-secondary">Select a past date and click &ldquo;View Date&rdquo; to inspect submitted roll history.</div>
+        ) : (
+          <div className="d-flex flex-wrap gap-2">
+            {historyRows.map((row) => {
+              const st = students.find((s) => s.id === row.studentId);
+              return (
+                <div key={row.id} className="p-2 px-3 rounded-3 surface-soft border small d-flex align-items-center gap-2">
+                  <strong>{st?.fullName || row.studentId.slice(0, 8)}</strong>
+                  <StatusBadge status={row.status} />
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      {/* Confirmation Modal */}
+      {confirmOpen && (
+        <div className="modal d-block bg-dark bg-opacity-50" tabIndex="-1" role="dialog">
+          <div className="modal-dialog modal-dialog-centered">
+            <div className="modal-content rounded-4 border-0 shadow-lg">
+              <div className="modal-header">
+                <h2 className="h5 fw-bold mb-0 d-flex align-items-center gap-2"><ShieldCheck size={18} className="text-primary" /> Confirm Attendance Submission</h2>
+                <button type="button" className="btn-close" onClick={() => setConfirmOpen(false)} />
+              </div>
+              <div className="modal-body small">
+                <p className="mb-2">Please verify the summary before recording attendance for <strong>{date}</strong>:</p>
+                <ul className="mb-0">
+                  <li>Present: <strong>{stats.present}</strong></li>
+                  <li>Absent: <strong className="text-danger">{stats.absent}</strong></li>
+                  <li>Late: <strong className="text-warning">{stats.late}</strong></li>
+                  <li>On Leave: <strong className="text-primary">{stats.leave}</strong></li>
+                </ul>
+              </div>
+              <div className="modal-footer">
+                <button type="button" className="btn btn-sm btn-outline-secondary rounded-pill" onClick={() => setConfirmOpen(false)}>Cancel</button>
+                <button type="button" className="btn btn-sm btn-royal rounded-pill px-4 d-inline-flex align-items-center gap-1" disabled={submitting} onClick={handleFinalSubmit}>
+                  <Save size={14} /> {submitting ? 'Submitting...' : 'Confirm & Save'}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

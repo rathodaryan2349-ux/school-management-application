@@ -34,6 +34,8 @@ public class StudyMaterial {
     private String chapterName;
     @Column(name = "video_url", length = 500)
     private String videoUrl;
+    @Column(nullable = false, length = 30)
+    private String status = "PUBLISHED";
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -65,6 +67,8 @@ public class StudyMaterial {
     public void setChapterName(String chapterName) { this.chapterName = chapterName; }
     public String getVideoUrl() { return videoUrl; }
     public void setVideoUrl(String videoUrl) { this.videoUrl = videoUrl; }
+    public String getStatus() { return status; }
+    public void setStatus(String status) { this.status = status; }
     public Instant getCreatedAt() { return createdAt; }
     public void setCreatedAt(Instant createdAt) { this.createdAt = createdAt; }
 }

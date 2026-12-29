@@ -31,7 +31,7 @@ public class StudentController {
             @RequestParam(required = false) String search,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
-        return ApiResponse.ok(studentService.listStudents(principal.getSchoolId(), classId, status, search, page, size));
+        return ApiResponse.ok(studentService.listStudentsForPrincipal(principal, classId, status, search, page, size));
     }
 
     @GetMapping("/students/my")

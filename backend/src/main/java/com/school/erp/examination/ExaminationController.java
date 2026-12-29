@@ -76,8 +76,10 @@ public class ExaminationController {
 
     @GetMapping("/examinations/{id}/marks")
     @PreAuthorize("hasAnyRole('SUPER_ADMIN','SCHOOL_ADMIN','PRINCIPAL','TEACHER')")
-    public ApiResponse<List<ExamMark>> listMarks(@PathVariable UUID id) {
-        return ApiResponse.ok(examinationService.listExamMarks(id));
+    public ApiResponse<List<ExamMark>> listMarks(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @PathVariable UUID id) {
+        return ApiResponse.ok(examinationService.listExamMarksForPrincipal(principal, id));
     }
 
     @PostMapping("/examinations/{id}/marks")

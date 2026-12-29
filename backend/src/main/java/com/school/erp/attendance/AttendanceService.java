@@ -1,5 +1,7 @@
 package com.school.erp.attendance;
 
+import com.school.erp.audit.AuditService;
+import com.school.erp.exception.BusinessRuleException;
 import com.school.erp.exception.UnauthorizedAccessException;
 import com.school.erp.school.SchoolService;
 import com.school.erp.security.SecurityGuard;
@@ -25,21 +27,32 @@ public class AttendanceService {
     private final StudentRepository studentRepository;
     private final SchoolService schoolService;
     private final SecurityGuard securityGuard;
+    private final AuditService auditService;
 
     public AttendanceService(AttendanceRecordRepository attendanceRepository,
                              StudentRepository studentRepository,
                              SchoolService schoolService,
-                             SecurityGuard securityGuard) {
+                             SecurityGuard securityGuard,
+                             AuditService auditService) {
         this.attendanceRepository = attendanceRepository;
         this.studentRepository = studentRepository;
         this.schoolService = schoolService;
         this.securityGuard = securityGuard;
+        this.auditService = auditService;
     }
 
     @Transactional
     public List<AttendanceRecord> markClassAttendance(UserPrincipal principal, BulkAttendanceDto dto) {
         if (!securityGuard.canAccessClass(principal, dto.classId())) {
             throw new UnauthorizedAccessException("Not authorized to mark attendance for this class");
+        }
+        if (Boolean.TRUE.equals(dto.preventDuplicate())) {
+            List<AttendanceRecord> existing = attendanceRepository
+                    .findBySchoolIdAndClassIdAndAttendanceDateOrderByStudentIdAsc(principal.getSchoolId(), dto.classId(), dto.date());
+            boolean hasMatch = existing.stream().anyMatch(r -> dto.subjectId() == null ? r.getSubjectId() == null : dto.subjectId().equals(r.getSubjectId()));
+            if (hasMatch) {
+                throw new BusinessRuleException("Attendance for this class and date is already submitted. Switch to Edit Attendance mode to modify it.");
+            }
         }
         UUID sessionId = schoolService.getCurrentSession(principal.getSchoolId()).getId();
         List<AttendanceRecord> saved = new ArrayList<>();
@@ -61,6 +74,10 @@ public class AttendanceService {
             rec.setMarkedBy(principal.getUserId());
             saved.add(attendanceRepository.save(rec));
         }
+        long presentCount = saved.stream().filter(r -> "PRESENT".equals(r.getStatus())).count();
+        auditService.log(principal.getSchoolId(), principal.getUserId(), principal.getUsername(),
+                "CLASS_ATTENDANCE_SAVED", "ATTENDANCE", dto.classId().toString(),
+                "Date " + dto.date() + ": " + presentCount + "/" + saved.size() + " present", null);
         return saved;
     }
 
@@ -134,7 +151,8 @@ public class AttendanceService {
             UUID subjectId,
             @NotNull LocalDate date,
             String source,
-            @NotEmpty List<@Valid StudentMarkItem> records
+            @NotEmpty List<@Valid StudentMarkItem> records,
+            Boolean preventDuplicate
     ) {}
 
     public record StudentAttendanceSummary(

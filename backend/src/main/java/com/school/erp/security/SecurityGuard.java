@@ -125,6 +125,43 @@ public class SecurityGuard {
                 .orElseThrow(() -> new UnauthorizedAccessException("Linked student profile required"));
     }
 
+    public boolean isTeacherOnly(UserPrincipal principal) {
+        return principal != null
+                && principal.hasRole("TEACHER")
+                && !isAdminOrExecutive(principal);
+    }
+
+    public Staff requireTeacherStaff(UserPrincipal principal) {
+        if (principal == null) {
+            throw new UnauthorizedAccessException("Authentication required");
+        }
+        return staffRepository.findByUserIdAndDeletedAtIsNull(principal.getUserId())
+                .filter(s -> s.getSchoolId().equals(principal.getSchoolId()))
+                .orElseThrow(() -> new UnauthorizedAccessException("Linked teacher staff profile required"));
+    }
+
+    public List<UUID> getTeacherAssignedClassIds(UserPrincipal principal) {
+        if (principal == null) return List.of();
+        return staffRepository.findByUserIdAndDeletedAtIsNull(principal.getUserId())
+                .map(t -> classSubjectRepository.findBySchoolIdAndTeacherId(principal.getSchoolId(), t.getId())
+                        .stream().map(cs -> cs.getClassId()).distinct().toList())
+                .orElse(List.of());
+    }
+
+    public boolean canAccessSubjectForClass(UserPrincipal principal, UUID classId, UUID subjectId) {
+        if (principal == null || classId == null) return false;
+        if (isAdminOrExecutive(principal)) return true;
+        if (!principal.hasRole("TEACHER")) return false;
+        Staff teacher = staffRepository.findByUserIdAndDeletedAtIsNull(principal.getUserId()).orElse(null);
+        if (teacher == null) return false;
+        if (subjectId == null) {
+            return classSubjectRepository.existsByTeacherIdAndClassId(teacher.getId(), classId);
+        }
+        return classSubjectRepository.findBySchoolIdAndTeacherId(principal.getSchoolId(), teacher.getId())
+                .stream()
+                .anyMatch(cs -> classId.equals(cs.getClassId()) && subjectId.equals(cs.getSubjectId()));
+    }
+
     public List<UUID> getLinkedStudentIds(UserPrincipal principal) {
         if (principal == null) {
             return List.of();

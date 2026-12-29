@@ -48,6 +48,8 @@ public class Staff extends BaseEntity {
     private String subjectsSummary;
     @Column(name = "show_on_website", nullable = false)
     private boolean showOnWebsite = false;
+    @Column(name = "photo_url", length = 500)
+    private String photoUrl;
     @Column(nullable = false, length = 30)
     private String status = "ACTIVE";
     @Column(name = "resignation_date")
@@ -91,6 +93,8 @@ public class Staff extends BaseEntity {
     public void setSubjectsSummary(String subjectsSummary) { this.subjectsSummary = subjectsSummary; }
     public boolean isShowOnWebsite() { return showOnWebsite; }
     public void setShowOnWebsite(boolean showOnWebsite) { this.showOnWebsite = showOnWebsite; }
+    public String getPhotoUrl() { return photoUrl; }
+    public void setPhotoUrl(String photoUrl) { this.photoUrl = photoUrl; }
     public String getStatus() { return status; }
     public void setStatus(String status) { this.status = status; }
     public LocalDate getResignationDate() { return resignationDate; }

@@ -72,6 +72,36 @@ public class StudentService {
     }
 
     @Transactional(readOnly = true)
+    public PagedResponse<Student> listStudentsForPrincipal(UserPrincipal principal, UUID classId, String status, String search, int page, int size) {
+        if (securityGuard.isTeacherOnly(principal)) {
+            List<UUID> assignedClasses = securityGuard.getTeacherAssignedClassIds(principal);
+            if (assignedClasses.isEmpty()) {
+                return new PagedResponse<>(List.of(), page, size, 0, 0, true);
+            }
+            if (classId != null) {
+                if (!assignedClasses.contains(classId)) {
+                    throw new UnauthorizedAccessException("Teachers may only access students from assigned classes");
+                }
+                return listStudents(principal.getSchoolId(), classId, status, search, page, size);
+            }
+            List<Student> filtered = assignedClasses.stream()
+                    .flatMap(cid -> studentRepository.findBySchoolIdAndCurrentClassIdAndDeletedAtIsNullOrderByFirstNameAsc(principal.getSchoolId(), cid).stream())
+                    .filter(s -> status == null || status.isBlank() || status.equalsIgnoreCase(s.getStatus()))
+                    .filter(s -> search == null || search.isBlank()
+                            || s.getFullName().toLowerCase().contains(search.trim().toLowerCase())
+                            || s.getAdmissionNumber().toLowerCase().contains(search.trim().toLowerCase()))
+                    .toList();
+            int safeSize = Math.max(1, Math.min(size, 100));
+            int from = Math.min(page * safeSize, filtered.size());
+            int to = Math.min(from + safeSize, filtered.size());
+            int totalPages = (int) Math.ceil((double) filtered.size() / safeSize);
+            boolean isLast = totalPages == 0 || page + 1 >= totalPages;
+            return new PagedResponse<>(filtered.subList(from, to), page, safeSize, filtered.size(), totalPages, isLast);
+        }
+        return listStudents(principal.getSchoolId(), classId, status, search, page, size);
+    }
+
+    @Transactional(readOnly = true)
     public List<Student> myChildrenOrSelf(UserPrincipal principal) {
         List<UUID> ids = securityGuard.getLinkedStudentIds(principal);
         if (ids.isEmpty()) {

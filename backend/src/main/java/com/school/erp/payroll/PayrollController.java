@@ -3,6 +3,9 @@ package com.school.erp.payroll;
 import com.school.erp.common.ApiResponse;
 import com.school.erp.security.UserPrincipal;
 import jakarta.validation.Valid;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
@@ -58,5 +61,23 @@ public class PayrollController {
     @PreAuthorize("isAuthenticated()")
     public ApiResponse<List<PayrollItem>> myPayslips(@AuthenticationPrincipal UserPrincipal principal) {
         return ApiResponse.ok(payrollService.myPayslips(principal));
+    }
+
+    @GetMapping("/my-payslips/summary")
+    @PreAuthorize("isAuthenticated()")
+    public ApiResponse<PayrollService.MySalarySummaryDto> mySalarySummary(@AuthenticationPrincipal UserPrincipal principal) {
+        return ApiResponse.ok(payrollService.mySalarySummary(principal));
+    }
+
+    @GetMapping("/my-payslips/{itemId}/pdf")
+    @PreAuthorize("isAuthenticated()")
+    public ResponseEntity<byte[]> downloadMyPayslipPdf(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @PathVariable UUID itemId) {
+        byte[] pdf = payrollService.generateMyPayslipPdf(principal, itemId);
+        return ResponseEntity.ok()
+                .contentType(MediaType.APPLICATION_PDF)
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"payslip-" + itemId + ".pdf\"")
+                .body(pdf);
     }
 }

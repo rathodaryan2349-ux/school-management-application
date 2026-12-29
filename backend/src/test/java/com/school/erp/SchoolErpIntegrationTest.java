@@ -421,5 +421,150 @@ class SchoolErpIntegrationTest {
                 .andExpect(status().isBadRequest());
     }
 
+    @Test
+    void teacherPortalEndToEndAndRbacSecurity() throws Exception {
+        String teacherToken = loginAndGetAccessToken("teacher1", "Teacher@1234");
+        String adminToken = loginAndGetAccessToken("superadmin", "Admin@1234");
+        String studentToken = loginAndGetAccessToken("student1", "Student@1234");
+
+        // 1. Dashboard & profile & classes & students
+        mockMvc.perform(get("/api/v1/teacher-portal/dashboard")
+                        .header("Authorization", "Bearer " + teacherToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.employeeCode").value("TCH-1001"))
+                .andExpect(jsonPath("$.data.assignedClasses", hasItem("Grade 10")));
+
+        mockMvc.perform(put("/api/v1/teacher-portal/profile")
+                        .header("Authorization", "Bearer " + teacherToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"phone\":\"+91-9811223344\",\"bio\":\"Senior Mathematics & Olympiad Mentor\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.phone").value("+91-9811223344"));
+
+        MvcResult stuListRes = mockMvc.perform(get("/api/v1/teacher-portal/students")
+                        .header("Authorization", "Bearer " + teacherToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[0].admissionNumber").value("AIA-2026-001"))
+                .andReturn();
+        String studentId = objectMapper.readTree(stuListRes.getResponse().getContentAsString())
+                .path("data").get(0).path("id").asText();
+
+        mockMvc.perform(get("/api/v1/teacher-portal/students/" + studentId + "/overview")
+                        .header("Authorization", "Bearer " + teacherToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.admissionNumber").value("AIA-2026-001"));
+
+        // 2. Lesson Plan CRUD
+        MvcResult lpRes = mockMvc.perform(post("/api/v1/teacher-portal/lesson-plans")
+                        .header("Authorization", "Bearer " + teacherToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"classId\":\"70000000-0000-0000-0000-000000000010\"," +
+                                "\"subjectId\":\"72000000-0000-0000-0000-000000000002\"," +
+                                "\"chapterName\":\"Chapter 10: Circles\"," +
+                                "\"topic\":\"Tangent Properties\"," +
+                                "\"learningObjectives\":\"Prove tangent-radius perpendicularity\"," +
+                                "\"plannedDate\":\"2026-12-30\",\"planScope\":\"DAILY\",\"status\":\"PLANNED\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.chapterName").value("Chapter 10: Circles"))
+                .andReturn();
+        String lpId = objectMapper.readTree(lpRes.getResponse().getContentAsString()).path("data").path("id").asText();
+
+        mockMvc.perform(put("/api/v1/teacher-portal/lesson-plans/" + lpId)
+                        .header("Authorization", "Bearer " + teacherToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"classId\":\"70000000-0000-0000-0000-000000000010\"," +
+                                "\"subjectId\":\"72000000-0000-0000-0000-000000000002\"," +
+                                "\"chapterName\":\"Chapter 10: Circles\"," +
+                                "\"topic\":\"Tangent Properties Updated\"," +
+                                "\"learningObjectives\":\"Prove tangent-radius perpendicularity\"," +
+                                "\"plannedDate\":\"2026-12-30\",\"planScope\":\"WEEKLY\",\"status\":\"COMPLETED\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("COMPLETED"));
+
+        mockMvc.perform(delete("/api/v1/teacher-portal/lesson-plans/" + lpId)
+                        .header("Authorization", "Bearer " + teacherToken))
+                .andExpect(status().isOk());
+
+        // 3. Analytics & PDF / CSV downloads & Salary Payslip PDF
+        mockMvc.perform(get("/api/v1/teacher-portal/analytics")
+                        .header("Authorization", "Bearer " + teacherToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.totalStudents").value(greaterThanOrEqualTo(1)));
+
+        mockMvc.perform(get("/api/v1/teacher-portal/analytics/export.csv")
+                        .header("Authorization", "Bearer " + teacherToken))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("AIA-2026-001")));
+
+        mockMvc.perform(get("/api/v1/teacher-portal/analytics/export.pdf")
+                        .header("Authorization", "Bearer " + teacherToken))
+                .andExpect(status().isOk())
+                .andExpect(content().contentType(MediaType.APPLICATION_PDF));
+
+        MvcResult payRes = mockMvc.perform(get("/api/v1/payroll/my-payslips/summary")
+                        .header("Authorization", "Bearer " + teacherToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.employeeCode").value("TCH-1001"))
+                .andExpect(jsonPath("$.data.payslips", hasSize(greaterThanOrEqualTo(2))))
+                .andReturn();
+        String payslipId = objectMapper.readTree(payRes.getResponse().getContentAsString())
+                .path("data").path("payslips").get(0).path("id").asText();
+
+        mockMvc.perform(get("/api/v1/payroll/my-payslips/" + payslipId + "/pdf")
+                        .header("Authorization", "Bearer " + teacherToken))
+                .andExpect(status().isOk())
+                .andExpect(content().contentType(MediaType.APPLICATION_PDF));
+
+        // 4. Security & validation boundaries (must enforce on Java backend)
+        mockMvc.perform(get("/api/v1/teacher-portal/dashboard")
+                        .header("Authorization", "Bearer " + studentToken))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(get("/api/v1/payroll/salary-structures")
+                        .header("Authorization", "Bearer " + teacherToken))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(get("/api/v1/payroll/runs")
+                        .header("Authorization", "Bearer " + teacherToken))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(get("/api/v1/reports/executive-summary")
+                        .header("Authorization", "Bearer " + teacherToken))
+                .andExpect(status().isForbidden());
+
+        // Unassigned class Grade 1 blocked for teacher1
+        mockMvc.perform(get("/api/v1/students")
+                        .param("classId", "70000000-0000-0000-0000-000000000001")
+                        .header("Authorization", "Bearer " + teacherToken))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(get("/api/v1/teacher-portal/analytics")
+                        .param("classId", "70000000-0000-0000-0000-000000000001")
+                        .header("Authorization", "Bearer " + teacherToken))
+                .andExpect(status().isForbidden());
+
+        // Negative or exceeding marks blocked cleanly (400)
+        mockMvc.perform(post("/api/v1/examinations/94000000-0000-0000-0000-000000000001/marks")
+                        .header("Authorization", "Bearer " + teacherToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("[{\"studentId\":\"" + studentId + "\"," +
+                                "\"subjectId\":\"72000000-0000-0000-0000-000000000002\"," +
+                                "\"theoryMarks\":-5,\"practicalMarks\":0,\"internalMarks\":0,\"maxMarks\":100,\"absent\":false,\"verified\":false}]"))
+                .andExpect(status().isBadRequest());
+
+        mockMvc.perform(post("/api/v1/examinations/94000000-0000-0000-0000-000000000001/marks")
+                        .header("Authorization", "Bearer " + teacherToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("[{\"studentId\":\"" + studentId + "\"," +
+                                "\"subjectId\":\"72000000-0000-0000-0000-000000000002\"," +
+                                "\"theoryMarks\":95,\"practicalMarks\":20,\"internalMarks\":0,\"maxMarks\":100,\"absent\":false,\"verified\":false}]"))
+                .andExpect(status().isBadRequest());
+
+        // Confirm admin still works cleanly
+        mockMvc.perform(get("/api/v1/reports/executive-summary")
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk());
+    }
+
     private record LoginPayload(String login, String password) {}
 }

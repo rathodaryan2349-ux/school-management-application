@@ -89,6 +89,8 @@ export default function LoginPage() {
 
       if (portalParam === 'student' || (roles.includes('STUDENT') && roles.every((r) => r === 'STUDENT'))) {
         navigate('/student');
+      } else if (roles.includes('TEACHER') && !roles.some((r) => ['SUPER_ADMIN', 'SCHOOL_ADMIN', 'PRINCIPAL'].includes(r))) {
+        navigate('/teacher');
       } else {
         navigate('/erp');
       }

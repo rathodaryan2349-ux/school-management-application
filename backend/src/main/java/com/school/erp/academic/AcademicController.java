@@ -202,7 +202,55 @@ public class AcademicController {
     public ApiResponse<Homework> createHomework(
             @AuthenticationPrincipal UserPrincipal principal,
             @Valid @RequestBody AcademicService.HomeworkDto dto) {
-        return ApiResponse.ok("Homework published", academicService.createHomework(principal, dto));
+        return ApiResponse.ok("Homework saved", academicService.createHomework(principal, dto));
+    }
+
+    @PostMapping("/homework/with-attachment")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN','SCHOOL_ADMIN','TEACHER')")
+    public ApiResponse<Homework> createHomeworkWithAttachment(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @RequestParam UUID classId,
+            @RequestParam(required = false) UUID sectionId,
+            @RequestParam UUID subjectId,
+            @RequestParam String title,
+            @RequestParam String description,
+            @RequestParam(required = false) java.time.LocalDate assignedDate,
+            @RequestParam java.time.LocalDate dueDate,
+            @RequestParam(required = false) java.math.BigDecimal maxScore,
+            @RequestParam(required = false) String status,
+            @RequestParam(required = false) MultipartFile file) {
+        AcademicService.HomeworkDto dto = new AcademicService.HomeworkDto(
+                classId, sectionId, subjectId, null, title, description, assignedDate, dueDate, maxScore, status);
+        return ApiResponse.ok("Homework saved", academicService.createHomeworkWithAttachment(principal, dto, file));
+    }
+
+    @PutMapping("/homework/{id}")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN','SCHOOL_ADMIN','TEACHER')")
+    public ApiResponse<Homework> updateHomework(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @PathVariable UUID id,
+            @RequestParam UUID classId,
+            @RequestParam(required = false) UUID sectionId,
+            @RequestParam UUID subjectId,
+            @RequestParam String title,
+            @RequestParam String description,
+            @RequestParam(required = false) java.time.LocalDate assignedDate,
+            @RequestParam java.time.LocalDate dueDate,
+            @RequestParam(required = false) java.math.BigDecimal maxScore,
+            @RequestParam(required = false) String status,
+            @RequestParam(required = false) MultipartFile file) {
+        AcademicService.HomeworkDto dto = new AcademicService.HomeworkDto(
+                classId, sectionId, subjectId, null, title, description, assignedDate, dueDate, maxScore, status);
+        return ApiResponse.ok("Homework updated", academicService.updateHomework(principal, id, dto, file));
+    }
+
+    @PatchMapping("/homework/{id}/status")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN','SCHOOL_ADMIN','TEACHER')")
+    public ApiResponse<Homework> updateHomeworkStatus(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @PathVariable UUID id,
+            @RequestParam String status) {
+        return ApiResponse.ok("Homework status updated", academicService.updateHomeworkStatus(principal, id, status));
     }
 
     @PostMapping("/homework/{id}/submit")
@@ -217,8 +265,10 @@ public class AcademicController {
 
     @GetMapping("/homework/{id}/submissions")
     @PreAuthorize("hasAnyRole('SUPER_ADMIN','SCHOOL_ADMIN','PRINCIPAL','TEACHER')")
-    public ApiResponse<List<HomeworkSubmission>> listSubmissions(@PathVariable UUID id) {
-        return ApiResponse.ok(academicService.listSubmissions(id));
+    public ApiResponse<List<HomeworkSubmission>> listSubmissions(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @PathVariable UUID id) {
+        return ApiResponse.ok(academicService.listSubmissions(principal, id));
     }
 
     @PatchMapping("/homework/submissions/{submissionId}/grade")
@@ -259,8 +309,19 @@ public class AcademicController {
             @RequestParam String title,
             @RequestParam(required = false) String description,
             @RequestParam(required = false) String resourceType,
+            @RequestParam(required = false) String chapterName,
+            @RequestParam(required = false) String videoUrl,
             @RequestParam("file") MultipartFile file) {
         return ApiResponse.ok("Study material uploaded",
-                academicService.uploadStudyMaterial(principal, classId, subjectId, title, description, resourceType, file));
+                academicService.uploadStudyMaterial(principal, classId, subjectId, title, description, resourceType, chapterName, videoUrl, file));
+    }
+
+    @PutMapping("/academics/materials/{id}")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN','SCHOOL_ADMIN','TEACHER')")
+    public ApiResponse<StudyMaterial> updateMaterial(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @PathVariable UUID id,
+            @RequestBody AcademicService.StudyMaterialUpdateDto dto) {
+        return ApiResponse.ok("Study material updated", academicService.updateStudyMaterial(principal, id, dto));
     }
 }
