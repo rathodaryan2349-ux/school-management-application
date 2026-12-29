@@ -146,4 +146,20 @@ describe('School ERP Frontend Core Flows', () => {
     });
     expect(screen.getAllByRole('button', { name: /Logout/i }).length).toBeGreaterThanOrEqual(1);
   });
+
+  it('shows only Student Portal quick-fill and label when ?portal=student is active', () => {
+    render(
+      <AuthProvider>
+        <MemoryRouter initialEntries={['/login?portal=student']}>
+          <LoginPage />
+        </MemoryRouter>
+      </AuthProvider>
+    );
+    expect(screen.getByText(/Sign in to Student Portal/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Student$/i })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Super Admin/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Principal/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Teacher/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Parent/i })).not.toBeInTheDocument();
+  });
 });
