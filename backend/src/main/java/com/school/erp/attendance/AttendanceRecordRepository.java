@@ -8,6 +8,7 @@ import java.util.UUID;
 
 public interface AttendanceRecordRepository extends JpaRepository<AttendanceRecord, UUID> {
     List<AttendanceRecord> findBySchoolIdAndClassIdAndAttendanceDateOrderByStudentIdAsc(UUID schoolId, UUID classId, LocalDate date);
+    List<AttendanceRecord> findBySchoolIdAndClassIdAndAttendanceDateBetweenOrderByAttendanceDateAsc(UUID schoolId, UUID classId, LocalDate from, LocalDate to);
     List<AttendanceRecord> findByStudentIdAndAttendanceDateBetweenOrderByAttendanceDateDesc(UUID studentId, LocalDate from, LocalDate to);
     List<AttendanceRecord> findByStudentIdOrderByAttendanceDateDesc(UUID studentId);
     Optional<AttendanceRecord> findByStudentIdAndAttendanceDateAndSubjectIdIsNull(UUID studentId, LocalDate date);

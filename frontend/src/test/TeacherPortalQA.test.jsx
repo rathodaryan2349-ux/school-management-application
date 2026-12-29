@@ -144,7 +144,7 @@ vi.mock('../api/client', () => {
       schedules: [{ scheduleId: 'sc-1', classId: 'c10', className: 'Grade 10', subjectId: 's-mth', subjectName: 'Mathematics', examDate: '2026-10-14', startTime: '09:00:00', endTime: '12:00:00', maxMarks: 100, passingMarks: 35, roomNumber: 'Hall A', canEnterMarks: true }],
     }],
     '/teacher-portal/examinations/ex-1/marks-sheet': {
-      examinationId: 'ex-1', examinationName: 'Half-Yearly 2026', published: true, classId: 'c10', subjectId: 's-mth',
+      examinationId: 'ex-1', examinationName: 'Half-Yearly 2026', published: false, classId: 'c10', subjectId: 's-mth',
       defaultMaxMarks: 100, gradeScales: [{ grade: 'A1', minPercentage: 91, maxPercentage: 100 }],
       rows: [{ studentId: 'stu-1', admissionNumber: 'AIA-2026-001', rollNumber: '10A-01', studentName: 'Aarav Rao', theoryMarks: 75, practicalMarks: 10, internalMarks: 10, totalMarks: 95, maxMarks: 100, grade: 'A1', absent: false, verified: true, remarks: 'Excellent' }],
     },
@@ -245,7 +245,9 @@ describe('Teacher Portal Full QA Suite', () => {
     expect(await screen.findByText(/Aarav Rao/i)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Submit Attendance/i }));
     fireEvent.click(await screen.findByRole('button', { name: /Confirm & Save/i }));
-    await waitFor(() => expect(apiClient.post).toHaveBeenCalledWith('/attendance/mark', expect.objectContaining({ preventDuplicate: true })));
+    await waitFor(() => expect(apiClient.post).toHaveBeenCalledWith('/attendance/students/bulk', expect.objectContaining({ preventDuplicate: true })));
+    fireEvent.click(screen.getByRole('button', { name: /Load Summary/i }));
+    await waitFor(() => expect(apiClient.get).toHaveBeenCalledWith('/attendance/class/c10/monthly', expect.any(Object)));
     a.unmount();
 
     const m = wrap(<TeacherMarksGradesPage />);

@@ -134,7 +134,7 @@ export function TeacherStudentsPage() {
       />
       <StatusAlert error={error} onDismiss={() => setError('')} />
 
-      <div className="card-enterprise p-3 mb-4">
+      <form className="card-enterprise p-3 mb-4" onSubmit={(e) => { e.preventDefault(); load(classFilter, search); }}>
         <div className="row g-2 align-items-center">
           <div className="col-md-5">
             <div className="input-group input-group-sm">
@@ -154,12 +154,12 @@ export function TeacherStudentsPage() {
             </select>
           </div>
           <div className="col-md-3 d-grid">
-            <button type="button" className="btn btn-sm btn-royal" onClick={() => load(classFilter, search)}>
+            <button type="submit" className="btn btn-sm btn-royal">
               Apply Filter
             </button>
           </div>
         </div>
-      </div>
+      </form>
 
       {loading ? (
         <LoadingSkeleton rows={5} />

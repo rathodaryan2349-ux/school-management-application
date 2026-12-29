@@ -43,6 +43,30 @@ public class AttendanceController {
                 principal, classId, date != null ? date : LocalDate.now()));
     }
 
+    @GetMapping("/class/{classId}/monthly")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN','SCHOOL_ADMIN','PRINCIPAL','TEACHER')")
+    public ApiResponse<AttendanceService.MonthlyClassAttendanceSummary> getMonthlyClassAttendance(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @PathVariable UUID classId,
+            @RequestParam int month,
+            @RequestParam int year) {
+        return ApiResponse.ok(attendanceService.getMonthlyClassSummary(principal, classId, month, year));
+    }
+
+    @GetMapping("/class/{classId}/monthly/report")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN','SCHOOL_ADMIN','PRINCIPAL','TEACHER')")
+    public ResponseEntity<byte[]> exportMonthlyClassAttendance(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @PathVariable UUID classId,
+            @RequestParam int month,
+            @RequestParam int year) {
+        byte[] csv = attendanceService.exportMonthlyClassReportCsv(principal, classId, month, year);
+        return ResponseEntity.ok()
+                .contentType(MediaType.parseMediaType("text/csv"))
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"class-attendance-" + year + "-" + month + ".csv\"")
+                .body(csv);
+    }
+
     @GetMapping("/student/{studentId}")
     @PreAuthorize("isAuthenticated()")
     public ApiResponse<AttendanceService.StudentAttendanceSummary> getStudentAttendance(

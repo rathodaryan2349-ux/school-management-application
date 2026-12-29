@@ -126,10 +126,17 @@ export function TeacherCommunicationPage() {
               <div className="d-flex flex-column gap-2">
                 {messages.map((m) => {
                   const isInbox = m.recipientId === user?.id;
+                  const counterpartyId = isInbox ? m.senderId : m.recipientId;
+                  const counterparty = recipients.find((r) => r.userId === counterpartyId);
                   return (
                     <div key={m.id} className={`p-3 rounded-3 border ${isInbox && !m.read ? 'student-notif-item--unread' : 'surface-soft'}`}>
                       <div className="d-flex justify-content-between align-items-center mb-1">
-                        <strong className="small text-navy">{m.subject}</strong>
+                        <div>
+                          <strong className="small text-navy">{m.subject}</strong>
+                          <div className="text-secondary" style={{ fontSize: '0.73rem' }}>
+                            {isInbox ? 'From: ' : 'To: '}{counterparty ? `${counterparty.fullName} (${counterparty.detail})` : 'School Member'}
+                          </div>
+                        </div>
                         <div className="d-flex gap-2 align-items-center">
                           <span className="badge bg-secondary bg-opacity-10 text-secondary">{isInbox ? 'Received' : 'Sent'}</span>
                           {isInbox && !m.read && (
@@ -357,6 +364,7 @@ export function TeacherLeaveApplicationPage() {
   const [leaves, setLeaves] = useState([]);
   const [form, setForm] = useState({ leaveType: 'CASUAL', startDate: '', endDate: '', reason: '' });
   const [file, setFile] = useState(null);
+  const leaveFileRef = React.useRef(null);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
@@ -376,11 +384,33 @@ export function TeacherLeaveApplicationPage() {
 
   useEffect(() => { load(); }, []);
 
+  const handleLeaveFilePick = (e) => {
+    const picked = e.target.files?.[0];
+    if (!picked) { setFile(null); return; }
+    if (!/\.(pdf|png|jpe?g)$/i.test(picked.name)) {
+      setError('Supporting document must be PDF, PNG, JPG, or JPEG.');
+      e.target.value = '';
+      setFile(null);
+      return;
+    }
+    if (picked.size > 10 * 1024 * 1024) {
+      setError('Supporting document must not exceed 10MB.');
+      e.target.value = '';
+      setFile(null);
+      return;
+    }
+    setFile(picked);
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
-    setSubmitting(true);
     setError('');
     setSuccess('');
+    if (form.endDate < form.startDate) {
+      setError('Leave end date cannot be before start date.');
+      return;
+    }
+    setSubmitting(true);
     try {
       const fd = new FormData();
       fd.append('leaveType', form.leaveType);
@@ -392,6 +422,7 @@ export function TeacherLeaveApplicationPage() {
       setSuccess('Leave application submitted to Principal & HR approval workflow.');
       setForm({ leaveType: 'CASUAL', startDate: '', endDate: '', reason: '' });
       setFile(null);
+      if (leaveFileRef.current) leaveFileRef.current.value = '';
       await load();
     } catch (err) {
       setError(extractErrorMessage(err, 'Leave application failed'));
@@ -436,7 +467,7 @@ export function TeacherLeaveApplicationPage() {
             </div>
             <div className="mb-3">
               <label className="form-label small fw-semibold">Supporting Document (Optional PDF/Image)</label>
-              <input type="file" className="form-control" accept=".pdf,.png,.jpg,.jpeg" onChange={(e) => setFile(e.target.files?.[0] || null)} />
+              <input ref={leaveFileRef} type="file" className="form-control" accept=".pdf,.png,.jpg,.jpeg" onChange={handleLeaveFilePick} />
             </div>
             <button type="submit" className="btn btn-royal rounded-pill w-100" disabled={submitting}>
               {submitting ? 'Submitting...' : 'Submit Leave Application'}

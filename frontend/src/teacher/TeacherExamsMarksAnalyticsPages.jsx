@@ -266,12 +266,13 @@ export function TeacherMarksGradesPage() {
           <div className="p-3 border-bottom d-flex flex-wrap justify-content-between align-items-center gap-2 surface-soft">
             <div className="small fw-bold text-navy">
               {sheet?.examinationName} • Max Marks: {sheet?.defaultMaxMarks}
+              {sheet?.published && <span className="badge bg-gold-soft text-navy ms-2">Published Results (Locked)</span>}
             </div>
             <div className="d-flex gap-2">
-              <button type="button" className="btn btn-sm btn-outline-secondary rounded-pill px-3" disabled={saving} onClick={() => saveMarks(false)}>
+              <button type="button" className="btn btn-sm btn-outline-secondary rounded-pill px-3" disabled={saving || sheet?.published} onClick={() => saveMarks(false)}>
                 Save Draft Marks
               </button>
-              <button type="button" className="btn btn-sm btn-royal rounded-pill px-4 d-inline-flex align-items-center gap-1" disabled={saving} onClick={() => setConfirmSave(true)}>
+              <button type="button" className="btn btn-sm btn-royal rounded-pill px-4 d-inline-flex align-items-center gap-1" disabled={saving || sheet?.published} onClick={() => setConfirmSave(true)}>
                 <CheckCircle2 size={14} /> Submit for Approval
               </button>
             </div>

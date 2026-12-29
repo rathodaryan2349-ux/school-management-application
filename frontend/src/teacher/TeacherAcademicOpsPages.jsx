@@ -146,6 +146,7 @@ export function TeacherHomeworkPage() {
     status: 'PUBLISHED',
   });
   const [file, setFile] = useState(null);
+  const hwFileRef = React.useRef(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -192,6 +193,7 @@ export function TeacherHomeworkPage() {
   const resetForm = () => {
     setEditingId(null);
     setFile(null);
+    if (hwFileRef.current) hwFileRef.current.value = '';
     setForm((prev) => ({
       ...prev,
       title: '',
@@ -203,11 +205,33 @@ export function TeacherHomeworkPage() {
     }));
   };
 
+  const handleHwFilePick = (e) => {
+    const picked = e.target.files?.[0];
+    if (!picked) { setFile(null); return; }
+    if (!/\.(pdf|docx?|png|jpe?g|webp)$/i.test(picked.name)) {
+      setError('Allowed assignment attachment formats: PDF, DOC, DOCX, PNG, JPG, JPEG, WebP.');
+      e.target.value = '';
+      setFile(null);
+      return;
+    }
+    if (picked.size > 10 * 1024 * 1024) {
+      setError('Assignment attachment must not exceed 10MB.');
+      e.target.value = '';
+      setFile(null);
+      return;
+    }
+    setFile(picked);
+  };
+
   const handleSave = async (e, targetStatus = form.status) => {
     e.preventDefault();
-    setSaving(true);
     setError('');
     setSuccess('');
+    if (form.assignedDate && form.dueDate && form.dueDate < form.assignedDate) {
+      setError('Submission deadline cannot be before issue date.');
+      return;
+    }
+    setSaving(true);
     try {
       const fd = new FormData();
       fd.append('classId', form.classId);
@@ -329,7 +353,7 @@ export function TeacherHomeworkPage() {
           </div>
           <div className="col-md-4">
             <label className="form-label small fw-semibold">Attach Brief (PDF/DOCX/Image)</label>
-            <input type="file" className="form-control" accept=".pdf,.doc,.docx,.png,.jpg,.jpeg,.webp" onChange={(e) => setFile(e.target.files?.[0] || null)} />
+            <input ref={hwFileRef} type="file" className="form-control" accept=".pdf,.doc,.docx,.png,.jpg,.jpeg,.webp" onChange={handleHwFilePick} />
           </div>
         </div>
         <div className="mt-3 d-flex flex-wrap justify-content-end gap-2">
@@ -621,6 +645,9 @@ export function TeacherStudyMaterialsPage() {
     description: '',
   });
   const [file, setFile] = useState(null);
+  const matFileRef = React.useRef(null);
+  const [matSearch, setMatSearch] = useState('');
+  const [matStatusFilter, setMatStatusFilter] = useState('ALL');
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState('');
@@ -656,6 +683,24 @@ export function TeacherStudyMaterialsPage() {
 
   const subjectsForClass = allocations.filter((a) => a.classId === form.classId);
 
+  const handleMaterialFilePick = (e) => {
+    const picked = e.target.files?.[0];
+    if (!picked) { setFile(null); return; }
+    if (!/\.(pdf|docx?|png|jpe?g|webp)$/i.test(picked.name)) {
+      setError('Allowed study material formats: PDF, DOC, DOCX, PNG, JPG, JPEG, WebP.');
+      e.target.value = '';
+      setFile(null);
+      return;
+    }
+    if (picked.size > 10 * 1024 * 1024) {
+      setError('Study material file must not exceed 10MB.');
+      e.target.value = '';
+      setFile(null);
+      return;
+    }
+    setFile(picked);
+  };
+
   const handleUpload = async (e) => {
     e.preventDefault();
     if (!file) {
@@ -679,6 +724,7 @@ export function TeacherStudyMaterialsPage() {
       setSuccess('Study material uploaded and published to Student Portal.');
       setForm((prev) => ({ ...prev, title: '', chapterName: '', videoUrl: '', description: '' }));
       setFile(null);
+      if (matFileRef.current) matFileRef.current.value = '';
       await load();
     } catch (err) {
       setError(extractErrorMessage(err, 'Upload failed'));
@@ -767,7 +813,7 @@ export function TeacherStudyMaterialsPage() {
           </div>
           <div className="col-md-4">
             <label className="form-label small fw-semibold">Document File (PDF/DOCX/Image) *</label>
-            <input type="file" required className="form-control" accept=".pdf,.doc,.docx,.png,.jpg,.jpeg,.webp" onChange={(e) => setFile(e.target.files?.[0] || null)} />
+            <input ref={matFileRef} type="file" required className="form-control" accept=".pdf,.doc,.docx,.png,.jpg,.jpeg,.webp" onChange={handleMaterialFilePick} />
           </div>
         </div>
         <div className="mt-3 d-flex justify-content-end">
@@ -777,11 +823,20 @@ export function TeacherStudyMaterialsPage() {
         </div>
       </form>
 
-      {materials.length === 0 ? (
-        <EmptyState title="No study materials uploaded" description="Upload notes above to share with students." />
+      <div className="card-enterprise p-3 mb-4 d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <div className="d-flex flex-wrap gap-1">
+          {['ALL', 'PUBLISHED', 'ARCHIVED'].map((st) => (
+            <button key={st} type="button" className={`filter-pill ${matStatusFilter === st ? 'active' : ''}`} onClick={() => setMatStatusFilter(st)}>{st}</button>
+          ))}
+        </div>
+        <input className="form-control form-control-sm" style={{ maxWidth: 260 }} placeholder="Search study materials..." value={matSearch} onChange={(e) => setMatSearch(e.target.value)} />
+      </div>
+
+      {materials.filter((m) => (matStatusFilter === 'ALL' || (m.status || 'PUBLISHED') === matStatusFilter) && (!matSearch.trim() || m.title.toLowerCase().includes(matSearch.trim().toLowerCase()) || (m.chapterName || '').toLowerCase().includes(matSearch.trim().toLowerCase()))).length === 0 ? (
+        <EmptyState title="No study materials match" description="Upload notes above or clear search filters." />
       ) : (
         <div className="row g-3">
-          {materials.map((m) => (
+          {materials.filter((m) => (matStatusFilter === 'ALL' || (m.status || 'PUBLISHED') === matStatusFilter) && (!matSearch.trim() || m.title.toLowerCase().includes(matSearch.trim().toLowerCase()) || (m.chapterName || '').toLowerCase().includes(matSearch.trim().toLowerCase()))).map((m) => (
             <div key={m.id} className="col-md-6">
               <div className="card-enterprise p-4 h-100 d-flex flex-column justify-content-between">
                 <div>

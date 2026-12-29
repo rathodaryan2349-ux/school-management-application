@@ -46,6 +46,9 @@ public class AttendanceService {
         if (!securityGuard.canAccessClass(principal, dto.classId())) {
             throw new UnauthorizedAccessException("Not authorized to mark attendance for this class");
         }
+        if (dto.date().isAfter(LocalDate.now())) {
+            throw new BusinessRuleException("Attendance cannot be marked for future dates");
+        }
         if (Boolean.TRUE.equals(dto.preventDuplicate())) {
             List<AttendanceRecord> existing = attendanceRepository
                     .findBySchoolIdAndClassIdAndAttendanceDateOrderByStudentIdAsc(principal.getSchoolId(), dto.classId(), dto.date());
@@ -54,9 +57,20 @@ public class AttendanceService {
                 throw new BusinessRuleException("Attendance for this class and date is already submitted. Switch to Edit Attendance mode to modify it.");
             }
         }
+        java.util.Set<String> validStatuses = java.util.Set.of("PRESENT", "ABSENT", "LATE", "LEAVE");
+        java.util.Set<UUID> classStudentIds = studentRepository
+                .findBySchoolIdAndCurrentClassIdAndDeletedAtIsNullOrderByFirstNameAsc(principal.getSchoolId(), dto.classId())
+                .stream().map(Student::getId).collect(java.util.stream.Collectors.toSet());
         UUID sessionId = schoolService.getCurrentSession(principal.getSchoolId()).getId();
         List<AttendanceRecord> saved = new ArrayList<>();
         for (StudentMarkItem item : dto.records()) {
+            if (!classStudentIds.contains(item.studentId())) {
+                throw new UnauthorizedAccessException("Student does not belong to the selected class");
+            }
+            String st = item.status().trim().toUpperCase();
+            if (!validStatuses.contains(st)) {
+                throw new BusinessRuleException("Invalid attendance status: " + st);
+            }
             AttendanceRecord rec = dto.subjectId() == null
                     ? attendanceRepository.findByStudentIdAndAttendanceDateAndSubjectIdIsNull(item.studentId(), dto.date())
                             .orElseGet(AttendanceRecord::new)
@@ -88,6 +102,58 @@ public class AttendanceService {
         }
         return attendanceRepository.findBySchoolIdAndClassIdAndAttendanceDateOrderByStudentIdAsc(
                 principal.getSchoolId(), classId, date);
+    }
+
+    @Transactional(readOnly = true)
+    public MonthlyClassAttendanceSummary getMonthlyClassSummary(UserPrincipal principal, UUID classId, int month, int year) {
+        if (!securityGuard.canAccessClass(principal, classId)) {
+            throw new UnauthorizedAccessException("Not authorized to view monthly attendance for this class");
+        }
+        if (month < 1 || month > 12 || year < 2020 || year > 2100) {
+            throw new BusinessRuleException("Invalid month or year parameter");
+        }
+        LocalDate from = LocalDate.of(year, month, 1);
+        LocalDate to = from.withDayOfMonth(from.lengthOfMonth());
+        List<Student> students = studentRepository.findBySchoolIdAndCurrentClassIdAndDeletedAtIsNullOrderByFirstNameAsc(
+                principal.getSchoolId(), classId);
+        List<AttendanceRecord> records = attendanceRepository
+                .findBySchoolIdAndClassIdAndAttendanceDateBetweenOrderByAttendanceDateAsc(principal.getSchoolId(), classId, from, to);
+
+        java.util.Map<UUID, List<AttendanceRecord>> byStudent = records.stream()
+                .collect(java.util.stream.Collectors.groupingBy(AttendanceRecord::getStudentId));
+
+        List<MonthlyStudentAttendanceRow> rows = new ArrayList<>();
+        for (Student s : students) {
+            List<AttendanceRecord> sRecs = byStudent.getOrDefault(s.getId(), List.of());
+            long total = sRecs.size();
+            long present = sRecs.stream().filter(r -> "PRESENT".equalsIgnoreCase(r.getStatus())).count();
+            long absent = sRecs.stream().filter(r -> "ABSENT".equalsIgnoreCase(r.getStatus())).count();
+            long late = sRecs.stream().filter(r -> "LATE".equalsIgnoreCase(r.getStatus())).count();
+            long leave = sRecs.stream().filter(r -> "LEAVE".equalsIgnoreCase(r.getStatus())).count();
+            double pct = total == 0 ? 100.0 : Math.round(((present + late) * 1000.0) / total) / 10.0;
+            rows.add(new MonthlyStudentAttendanceRow(
+                    s.getId(), s.getAdmissionNumber(), s.getRollNumber(), s.getFullName(),
+                    total, present, absent, late, leave, pct
+            ));
+        }
+        return new MonthlyClassAttendanceSummary(classId, month, year, rows);
+    }
+
+    @Transactional(readOnly = true)
+    public byte[] exportMonthlyClassReportCsv(UserPrincipal principal, UUID classId, int month, int year) {
+        MonthlyClassAttendanceSummary summary = getMonthlyClassSummary(principal, classId, month, year);
+        StringBuilder sb = new StringBuilder();
+        sb.append("Admission No,Roll No,Student Name,Month,Year,Total Marked Days,Present,Absent,Late,Leave,Attendance %\n");
+        for (MonthlyStudentAttendanceRow r : summary.rows()) {
+            sb.append(r.admissionNumber()).append(',')
+                    .append(r.rollNumber() != null ? r.rollNumber() : "").append(',')
+                    .append(r.studentName().replace(",", " ")).append(',')
+                    .append(month).append(',').append(year).append(',')
+                    .append(r.totalDays()).append(',').append(r.presentDays()).append(',')
+                    .append(r.absentDays()).append(',').append(r.lateDays()).append(',')
+                    .append(r.leaveDays()).append(',').append(r.percentage()).append('\n');
+        }
+        return sb.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8);
     }
 
     @Transactional(readOnly = true)
@@ -163,5 +229,14 @@ public class AttendanceService {
     public record LowAttendanceAlert(
             UUID studentId, String admissionNumber, String studentName,
             long totalDays, long presentDays, double percentage
+    ) {}
+
+    public record MonthlyStudentAttendanceRow(
+            UUID studentId, String admissionNumber, String rollNumber, String studentName,
+            long totalDays, long presentDays, long absentDays, long lateDays, long leaveDays, double percentage
+    ) {}
+
+    public record MonthlyClassAttendanceSummary(
+            UUID classId, int month, int year, List<MonthlyStudentAttendanceRow> rows
     ) {}
 }

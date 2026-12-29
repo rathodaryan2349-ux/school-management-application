@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { CalendarCheck2, CheckCheck, Edit3, History, Lock, Save, ShieldCheck, Users } from 'lucide-react';
+import { CalendarCheck2, CheckCheck, Download, Edit3, FileSpreadsheet, History, Lock, Save, ShieldCheck, Users } from 'lucide-react';
 import apiClient, { extractErrorMessage } from '../api/client';
 import { EmptyState, LoadingSkeleton, PageHeader, StatusAlert, StatusBadge } from '../components/UiComponents';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
@@ -13,6 +13,7 @@ const STATUS_OPTIONS = [
 
 export default function TeacherAttendancePage() {
   useDocumentTitle('Attendance Management | Teacher Portal');
+  const todayIso = new Date().toISOString().slice(0, 10);
   const [classes, setClasses] = useState([]);
   const [sections, setSections] = useState([]);
   const [subjects, setSubjects] = useState([]);
@@ -25,9 +26,14 @@ export default function TeacherAttendancePage() {
   const [classId, setClassId] = useState('');
   const [sectionId, setSectionId] = useState('');
   const [subjectId, setSubjectId] = useState('');
-  const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [date, setDate] = useState(() => todayIso);
   const [historyDate, setHistoryDate] = useState('');
   const [historyRows, setHistoryRows] = useState([]);
+
+  const [reportMonth, setReportMonth] = useState(() => new Date().getMonth() + 1);
+  const [reportYear, setReportYear] = useState(() => new Date().getFullYear());
+  const [monthlyRows, setMonthlyRows] = useState([]);
+  const [loadingMonthly, setLoadingMonthly] = useState(false);
 
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
@@ -95,11 +101,47 @@ export default function TeacherAttendancePage() {
 
   const loadHistory = async () => {
     if (!classId || !historyDate) return;
+    setError('');
     try {
       const res = await apiClient.get(`/attendance/class/${classId}`, { params: { date: historyDate } });
       setHistoryRows(res.data?.data || []);
     } catch (err) {
       setError(extractErrorMessage(err, 'Failed to load attendance history'));
+    }
+  };
+
+  const loadMonthlyReport = async () => {
+    if (!classId) return;
+    setLoadingMonthly(true);
+    setError('');
+    try {
+      const res = await apiClient.get(`/attendance/class/${classId}/monthly`, {
+        params: { month: reportMonth, year: reportYear },
+      });
+      setMonthlyRows(res.data?.data?.rows || []);
+    } catch (err) {
+      setError(extractErrorMessage(err, 'Failed to load monthly attendance report'));
+    } finally {
+      setLoadingMonthly(false);
+    }
+  };
+
+  const downloadMonthlyCsv = async () => {
+    if (!classId) return;
+    setError('');
+    try {
+      const res = await apiClient.get(`/attendance/class/${classId}/monthly/report`, {
+        params: { month: reportMonth, year: reportYear },
+        responseType: 'blob',
+      });
+      const url = URL.createObjectURL(res.data);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `class-attendance-${reportYear}-${reportMonth}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      setError(extractErrorMessage(err, 'Failed to download monthly attendance CSV'));
     }
   };
 
@@ -128,7 +170,34 @@ export default function TeacherAttendancePage() {
     setRecordsMap(next);
   };
 
+  const handleOpenConfirm = () => {
+    setError('');
+    if (!date) {
+      setError('Please select a valid attendance date.');
+      return;
+    }
+    if (date > todayIso) {
+      setError('Attendance cannot be marked for future dates.');
+      return;
+    }
+    if (students.length === 0) {
+      setError('Cannot submit empty attendance without enrolled students.');
+      return;
+    }
+    setConfirmOpen(true);
+  };
+
   const handleFinalSubmit = async () => {
+    if (date > todayIso) {
+      setConfirmOpen(false);
+      setError('Attendance cannot be marked for future dates.');
+      return;
+    }
+    if (students.length === 0) {
+      setConfirmOpen(false);
+      setError('Cannot submit empty attendance without enrolled students.');
+      return;
+    }
     setSubmitting(true);
     setError('');
     setSuccess('');
@@ -138,7 +207,7 @@ export default function TeacherAttendancePage() {
         status: recordsMap[st.id]?.status || 'PRESENT',
         remarks: recordsMap[st.id]?.remarks || '',
       }));
-      await apiClient.post('/attendance/mark', {
+      await apiClient.post('/attendance/students/bulk', {
         classId,
         sectionId: sectionId || null,
         subjectId: subjectId || null,
@@ -213,7 +282,7 @@ export default function TeacherAttendancePage() {
           </div>
           <div className="col-md-2">
             <label className="form-label small fw-semibold mb-1">Date</label>
-            <input type="date" className="form-control form-control-sm" value={date} onChange={(e) => setDate(e.target.value)} />
+            <input type="date" max={todayIso} className="form-control form-control-sm" value={date} onChange={(e) => setDate(e.target.value)} />
           </div>
           <div className="col-md-2 d-grid">
             <button type="button" className="btn btn-sm btn-outline-secondary" onClick={() => loadRosterAndExisting(classId, date)}>
@@ -262,7 +331,7 @@ export default function TeacherAttendancePage() {
                 type="button"
                 disabled={(existingSubmitted && !editMode) || submitting}
                 className="btn btn-sm btn-royal rounded-pill px-4 d-inline-flex align-items-center gap-1"
-                onClick={() => setConfirmOpen(true)}
+                onClick={handleOpenConfirm}
               >
                 <CheckCheck size={15} /> {existingSubmitted ? 'Update Attendance' : 'Submit Attendance'}
               </button>
@@ -322,30 +391,77 @@ export default function TeacherAttendancePage() {
         </div>
       )}
 
-      {/* Attendance History Lookup */}
-      <div className="card-enterprise p-4">
-        <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-          <h2 className="h6 fw-bold mb-0 d-flex align-items-center gap-2"><History size={16} /> Attendance History Lookup</h2>
-          <div className="d-flex gap-2">
-            <input type="date" className="form-control form-control-sm" value={historyDate} onChange={(e) => setHistoryDate(e.target.value)} />
-            <button type="button" className="btn btn-sm btn-outline-primary text-nowrap" onClick={loadHistory}>View Date</button>
+      {/* Attendance History & Monthly Reports */}
+      <div className="row g-4">
+        <div className="col-lg-5">
+          <div className="card-enterprise p-4 h-100">
+            <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+              <h2 className="h6 fw-bold mb-0 d-flex align-items-center gap-2"><History size={16} /> Attendance History Lookup</h2>
+              <div className="d-flex gap-2">
+                <input type="date" className="form-control form-control-sm" value={historyDate} onChange={(e) => setHistoryDate(e.target.value)} />
+                <button type="button" className="btn btn-sm btn-outline-primary text-nowrap" onClick={loadHistory}>View Date</button>
+              </div>
+            </div>
+            {historyRows.length === 0 ? (
+              <div className="small text-secondary">Select a past date and click &ldquo;View Date&rdquo; to inspect submitted roll history.</div>
+            ) : (
+              <div className="d-flex flex-wrap gap-2">
+                {historyRows.map((row) => {
+                  const st = students.find((s) => s.id === row.studentId);
+                  return (
+                    <div key={row.id} className="p-2 px-3 rounded-3 surface-soft border small d-flex align-items-center gap-2">
+                      <strong>{st?.fullName || row.studentId.slice(0, 8)}</strong>
+                      <StatusBadge status={row.status} />
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
         </div>
-        {historyRows.length === 0 ? (
-          <div className="small text-secondary">Select a past date and click &ldquo;View Date&rdquo; to inspect submitted roll history.</div>
-        ) : (
-          <div className="d-flex flex-wrap gap-2">
-            {historyRows.map((row) => {
-              const st = students.find((s) => s.id === row.studentId);
-              return (
-                <div key={row.id} className="p-2 px-3 rounded-3 surface-soft border small d-flex align-items-center gap-2">
-                  <strong>{st?.fullName || row.studentId.slice(0, 8)}</strong>
-                  <StatusBadge status={row.status} />
-                </div>
-              );
-            })}
+
+        <div className="col-lg-7">
+          <div className="card-enterprise p-4 h-100">
+            <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+              <h2 className="h6 fw-bold mb-0 d-flex align-items-center gap-2"><FileSpreadsheet size={16} className="text-primary" /> Monthly Class Attendance Report</h2>
+              <div className="d-flex flex-wrap gap-2 align-items-center">
+                <select className="form-select form-select-sm" style={{ width: 110 }} value={reportMonth} onChange={(e) => setReportMonth(Number(e.target.value))}>
+                  {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((m) => (
+                    <option key={m} value={m}>{new Date(2026, m - 1, 1).toLocaleString(undefined, { month: 'short' })}</option>
+                  ))}
+                </select>
+                <input type="number" className="form-control form-control-sm" style={{ width: 82 }} min="2020" max="2100" value={reportYear} onChange={(e) => setReportYear(Number(e.target.value))} />
+                <button type="button" className="btn btn-sm btn-outline-primary" disabled={loadingMonthly} onClick={loadMonthlyReport}>
+                  {loadingMonthly ? 'Loading...' : 'Load Summary'}
+                </button>
+                <button type="button" className="btn btn-sm btn-outline-secondary d-inline-flex align-items-center gap-1" onClick={downloadMonthlyCsv}>
+                  <Download size={13} /> CSV
+                </button>
+              </div>
+            </div>
+            {monthlyRows.length === 0 ? (
+              <div className="small text-secondary">Click &ldquo;Load Summary&rdquo; to inspect monthly present/absent totals for every student or export CSV.</div>
+            ) : (
+              <div className="table-responsive">
+                <table className="table table-sm small mb-0">
+                  <thead><tr><th>Student</th><th>Days</th><th>Present</th><th>Absent</th><th>Late</th><th>%</th></tr></thead>
+                  <tbody>
+                    {monthlyRows.map((r) => (
+                      <tr key={r.studentId}>
+                        <td className="fw-semibold text-navy">{r.studentName}</td>
+                        <td>{r.totalDays}</td>
+                        <td className="text-success fw-semibold">{r.presentDays}</td>
+                        <td className="text-danger">{r.absentDays}</td>
+                        <td className="text-warning">{r.lateDays}</td>
+                        <td className="fw-bold">{r.percentage}%</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </div>
-        )}
+        </div>
       </div>
 
       {/* Confirmation Modal */}

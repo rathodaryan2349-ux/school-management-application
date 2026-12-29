@@ -323,6 +323,10 @@ public class AcademicService {
                     }
                     throw new BusinessRuleException("Teacher profile required to assign homework");
                 });
+        LocalDate assigned = dto.assignedDate() != null ? dto.assignedDate() : LocalDate.now();
+        if (dto.dueDate().isBefore(assigned)) {
+            throw new BusinessRuleException("Submission deadline cannot be before issue date");
+        }
         UUID sessionId = schoolService.getCurrentSession(principal.getSchoolId()).getId();
         Homework hw = new Homework();
         hw.setSchoolId(principal.getSchoolId());
@@ -333,7 +337,7 @@ public class AcademicService {
         hw.setTeacherId(teacher.getId());
         hw.setTitle(dto.title().trim());
         hw.setDescription(dto.description().trim());
-        hw.setAssignedDate(dto.assignedDate() != null ? dto.assignedDate() : LocalDate.now());
+        hw.setAssignedDate(assigned);
         hw.setDueDate(dto.dueDate());
         hw.setMaxScore(dto.maxScore() != null ? dto.maxScore() : BigDecimal.TEN);
         String reqStatus = dto.status() != null && !dto.status().isBlank() ? dto.status().trim().toUpperCase() : "PUBLISHED";
@@ -369,6 +373,10 @@ public class AcademicService {
                     || !securityGuard.canAccessSubjectForClass(principal, dto.classId(), dto.subjectId()))) {
             throw new UnauthorizedAccessException("Not authorized to edit this homework assignment");
         }
+        LocalDate effectiveAssigned = dto.assignedDate() != null ? dto.assignedDate() : hw.getAssignedDate();
+        if (effectiveAssigned != null && dto.dueDate().isBefore(effectiveAssigned)) {
+            throw new BusinessRuleException("Submission deadline cannot be before issue date");
+        }
         String previousStatus = hw.getStatus();
         hw.setClassId(dto.classId());
         hw.setSectionId(dto.sectionId());
@@ -385,6 +393,9 @@ public class AcademicService {
             }
         }
         if (file != null && !file.isEmpty()) {
+            if (file.getSize() > 10L * 1024 * 1024) {
+                throw new BusinessRuleException("Homework attachment exceeds 10MB limit");
+            }
             var stored = fileStorageService.store(file, "homework/brief/" + hw.getClassId());
             hw.setAttachmentUrl(stored.relativePath());
         }
@@ -672,6 +683,9 @@ public class AcademicService {
         }
         if (file == null || file.isEmpty()) {
             throw new BusinessRuleException("Please attach a study material document");
+        }
+        if (file.getSize() > 10L * 1024 * 1024) {
+            throw new BusinessRuleException("Study material file exceeds the 10MB maximum limit");
         }
         var stored = fileStorageService.store(file, "materials/" + classId);
         StudyMaterial sm = new StudyMaterial();

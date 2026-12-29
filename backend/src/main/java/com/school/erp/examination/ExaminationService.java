@@ -188,6 +188,9 @@ public class ExaminationService {
         Examination exam = examRepository.findById(examId)
                 .filter(e -> e.getSchoolId().equals(principal.getSchoolId()))
                 .orElseThrow(() -> new ResourceNotFoundException("Examination not found"));
+        if (securityGuard.isTeacherOnly(principal) && exam.isPublished()) {
+            throw new UnauthorizedAccessException("Cannot modify marks after examination results have been published");
+        }
         List<GradeScale> scales = gradeScaleRepository.findBySchoolIdOrderByMinPercentageDesc(principal.getSchoolId());
 
         return entries.stream().map(dto -> {

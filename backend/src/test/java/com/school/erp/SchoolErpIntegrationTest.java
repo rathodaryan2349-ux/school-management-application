@@ -517,6 +517,10 @@ class SchoolErpIntegrationTest {
 
         // 4. Security & validation boundaries (must enforce on Java backend)
         mockMvc.perform(get("/api/v1/teacher-portal/dashboard")
+                        .header("Authorization", "Bearer invalid.expired.jwt"))
+                .andExpect(status().isUnauthorized());
+
+        mockMvc.perform(get("/api/v1/teacher-portal/dashboard")
                         .header("Authorization", "Bearer " + studentToken))
                 .andExpect(status().isForbidden());
 
@@ -543,8 +547,16 @@ class SchoolErpIntegrationTest {
                         .header("Authorization", "Bearer " + teacherToken))
                 .andExpect(status().isForbidden());
 
-        // Negative or exceeding marks blocked cleanly (400)
+        // Negative or exceeding marks blocked cleanly on unpublished exam (400), and published exam blocked cleanly (403)
         mockMvc.perform(post("/api/v1/examinations/94000000-0000-0000-0000-000000000001/marks")
+                        .header("Authorization", "Bearer " + teacherToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("[{\"studentId\":\"" + studentId + "\"," +
+                                "\"subjectId\":\"72000000-0000-0000-0000-000000000002\"," +
+                                "\"theoryMarks\":80,\"practicalMarks\":0,\"internalMarks\":15,\"maxMarks\":100,\"absent\":false,\"verified\":true}]"))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(post("/api/v1/examinations/94000000-0000-0000-0000-000000000002/marks")
                         .header("Authorization", "Bearer " + teacherToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("[{\"studentId\":\"" + studentId + "\"," +
@@ -552,12 +564,87 @@ class SchoolErpIntegrationTest {
                                 "\"theoryMarks\":-5,\"practicalMarks\":0,\"internalMarks\":0,\"maxMarks\":100,\"absent\":false,\"verified\":false}]"))
                 .andExpect(status().isBadRequest());
 
-        mockMvc.perform(post("/api/v1/examinations/94000000-0000-0000-0000-000000000001/marks")
+        mockMvc.perform(post("/api/v1/examinations/94000000-0000-0000-0000-000000000002/marks")
                         .header("Authorization", "Bearer " + teacherToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("[{\"studentId\":\"" + studentId + "\"," +
                                 "\"subjectId\":\"72000000-0000-0000-0000-000000000002\"," +
                                 "\"theoryMarks\":95,\"practicalMarks\":20,\"internalMarks\":0,\"maxMarks\":100,\"absent\":false,\"verified\":false}]"))
+                .andExpect(status().isBadRequest());
+
+        // Phase 4 Attendance QA: Monthly report CSV + future/empty/duplicate/unauthorized attendance blocks
+        LocalDate attDate = LocalDate.now().minusDays(2);
+        mockMvc.perform(post("/api/v1/attendance/students/bulk")
+                        .header("Authorization", "Bearer " + teacherToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"classId\":\"70000000-0000-0000-0000-000000000010\"," +
+                                "\"date\":\"" + attDate + "\",\"preventDuplicate\":true," +
+                                "\"records\":[{\"studentId\":\"" + studentId + "\",\"status\":\"PRESENT\",\"remarks\":\"QA\"}]}"))
+                .andExpect(status().isOk());
+
+        // Duplicate blocked cleanly (400)
+        mockMvc.perform(post("/api/v1/attendance/students/bulk")
+                        .header("Authorization", "Bearer " + teacherToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"classId\":\"70000000-0000-0000-0000-000000000010\"," +
+                                "\"date\":\"" + attDate + "\",\"preventDuplicate\":true," +
+                                "\"records\":[{\"studentId\":\"" + studentId + "\",\"status\":\"ABSENT\",\"remarks\":\"Dup\"}]}"))
+                .andExpect(status().isBadRequest());
+
+        // Future date blocked cleanly (400) & unassigned class blocked (403)
+        mockMvc.perform(post("/api/v1/attendance/students/bulk")
+                        .header("Authorization", "Bearer " + teacherToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"classId\":\"70000000-0000-0000-0000-000000000010\"," +
+                                "\"date\":\"" + LocalDate.now().plusDays(2) + "\",\"preventDuplicate\":true," +
+                                "\"records\":[{\"studentId\":\"" + studentId + "\",\"status\":\"PRESENT\"}]}"))
+                .andExpect(status().isBadRequest());
+
+        mockMvc.perform(post("/api/v1/attendance/students/bulk")
+                        .header("Authorization", "Bearer " + teacherToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"classId\":\"70000000-0000-0000-0000-000000000001\"," +
+                                "\"date\":\"" + LocalDate.now() + "\",\"preventDuplicate\":true," +
+                                "\"records\":[{\"studentId\":\"" + studentId + "\",\"status\":\"PRESENT\"}]}"))
+                .andExpect(status().isForbidden());
+
+        // Monthly summary & CSV export
+        mockMvc.perform(get("/api/v1/attendance/class/70000000-0000-0000-0000-000000000010/monthly")
+                        .param("month", String.valueOf(attDate.getMonthValue()))
+                        .param("year", String.valueOf(attDate.getYear()))
+                        .header("Authorization", "Bearer " + teacherToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.rows", hasSize(greaterThanOrEqualTo(1))));
+
+        mockMvc.perform(get("/api/v1/attendance/class/70000000-0000-0000-0000-000000000010/monthly/report")
+                        .param("month", String.valueOf(attDate.getMonthValue()))
+                        .param("year", String.valueOf(attDate.getYear()))
+                        .header("Authorization", "Bearer " + teacherToken))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("AIA-2026-001")));
+
+        // Phase 5 Homework invalid file extension & deadline before issue date rejected (400)
+        org.springframework.mock.web.MockMultipartFile badFile = new org.springframework.mock.web.MockMultipartFile(
+                "file", "malware.exe", "application/octet-stream", "MZ".getBytes());
+        mockMvc.perform(multipart("/api/v1/homework/with-attachment")
+                        .file(badFile)
+                        .param("classId", "70000000-0000-0000-0000-000000000010")
+                        .param("subjectId", "72000000-0000-0000-0000-000000000002")
+                        .param("title", "Bad Ext Test")
+                        .param("description", "Desc")
+                        .param("assignedDate", LocalDate.now().toString())
+                        .param("dueDate", LocalDate.now().plusDays(2).toString())
+                        .header("Authorization", "Bearer " + teacherToken))
+                .andExpect(status().isBadRequest());
+
+        mockMvc.perform(post("/api/v1/homework/with-attachment")
+                        .param("classId", "70000000-0000-0000-0000-000000000010")
+                        .param("subjectId", "72000000-0000-0000-0000-000000000002")
+                        .param("title", "Invalid Date Homework")
+                        .param("description", "Desc")
+                        .param("assignedDate", LocalDate.now().toString())
+                        .param("dueDate", LocalDate.now().minusDays(2).toString())
+                        .header("Authorization", "Bearer " + teacherToken))
                 .andExpect(status().isBadRequest());
 
         // Confirm admin still works cleanly
