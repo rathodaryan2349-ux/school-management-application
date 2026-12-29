@@ -67,10 +67,24 @@ public class CommunicationController {
         return ApiResponse.ok("Notification marked read", null);
     }
 
+    @PatchMapping("/notifications/read-all")
+    @PreAuthorize("isAuthenticated()")
+    public ApiResponse<Integer> markAllRead(@AuthenticationPrincipal UserPrincipal principal) {
+        return ApiResponse.ok("Notifications marked read",
+                communicationService.markAllNotificationsRead(principal.getUserId()));
+    }
+
     @GetMapping("/messages")
     @PreAuthorize("isAuthenticated()")
     public ApiResponse<List<Message>> myMessages(@AuthenticationPrincipal UserPrincipal principal) {
         return ApiResponse.ok(communicationService.myMessages(principal.getUserId()));
+    }
+
+    @PatchMapping("/messages/{id}/read")
+    @PreAuthorize("isAuthenticated()")
+    public ApiResponse<Void> markMessageRead(@AuthenticationPrincipal UserPrincipal principal, @PathVariable UUID id) {
+        communicationService.markMessageRead(principal.getUserId(), id);
+        return ApiResponse.ok("Message marked read", null);
     }
 
     @PostMapping("/messages")

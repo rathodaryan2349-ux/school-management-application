@@ -1,6 +1,7 @@
 package com.school.erp.communication;
 
 import com.school.erp.exception.ResourceNotFoundException;
+import com.school.erp.exception.UnauthorizedAccessException;
 import com.school.erp.security.UserPrincipal;
 import com.school.erp.user.User;
 import com.school.erp.user.UserRepository;
@@ -12,10 +13,15 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 @Service
 public class CommunicationService {
+
+    private static final Set<String> AUTHORIZED_STUDENT_MESSAGE_RECIPIENT_ROLES = Set.of(
+            "TEACHER", "PRINCIPAL", "SCHOOL_ADMIN", "SUPER_ADMIN", "LIBRARIAN", "TRANSPORT_MANAGER", "RECEPTIONIST", "ACCOUNTANT"
+    );
 
     private final AnnouncementRepository announcementRepository;
     private final NotificationRepository notificationRepository;
@@ -90,9 +96,30 @@ public class CommunicationService {
         notificationRepository.save(n);
     }
 
+    @Transactional
+    public int markAllNotificationsRead(UUID userId) {
+        List<Notification> unread = notificationRepository.findByUserIdOrderByCreatedAtDesc(userId).stream()
+                .filter(n -> !n.isRead())
+                .peek(n -> n.setRead(true))
+                .toList();
+        if (!unread.isEmpty()) {
+            notificationRepository.saveAll(unread);
+        }
+        return unread.size();
+    }
+
     @Transactional(readOnly = true)
     public List<Message> myMessages(UUID userId) {
         return messageRepository.findInboxAndSent(userId);
+    }
+
+    @Transactional
+    public void markMessageRead(UUID userId, UUID messageId) {
+        Message m = messageRepository.findById(messageId)
+                .filter(x -> x.getRecipientId().equals(userId))
+                .orElseThrow(() -> new ResourceNotFoundException("Message not found"));
+        m.setRead(true);
+        messageRepository.save(m);
     }
 
     @Transactional
@@ -100,6 +127,15 @@ public class CommunicationService {
         User recipient = userRepository.findById(dto.recipientId())
                 .filter(u -> u.getSchoolId().equals(principal.getSchoolId()) && u.getDeletedAt() == null)
                 .orElseThrow(() -> new ResourceNotFoundException("Recipient not found"));
+
+        if (principal.hasRole("STUDENT") && !principal.hasRole("SUPER_ADMIN")
+                && !principal.hasRole("SCHOOL_ADMIN") && !principal.hasRole("TEACHER")) {
+            boolean allowedRecipient = recipient.getRoles().stream()
+                    .anyMatch(r -> AUTHORIZED_STUDENT_MESSAGE_RECIPIENT_ROLES.contains(r.getCode()));
+            if (!allowedRecipient) {
+                throw new UnauthorizedAccessException("Students may only message authorized teachers and school staff");
+            }
+        }
 
         Message m = new Message();
         m.setSchoolId(principal.getSchoolId());

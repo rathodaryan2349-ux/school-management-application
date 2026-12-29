@@ -1420,3 +1420,186 @@ html.tour-hide-scrollbar body::-webkit-scrollbar-thumb {
   font-size: clamp(1.08rem, 2.2vw, 1.55rem);
   color: #162e59;
 }
+
+/* =====================================================
+   PREMIUM STUDENT PORTAL SAAS SYSTEM
+   ===================================================== */
+.student-shell {
+  min-height: 100vh;
+  display: flex;
+  background-color: var(--surface-bg);
+  overflow-x: clip;
+}
+
+.student-sidebar {
+  width: 272px;
+  background: linear-gradient(180deg, #102744 0%, #0b1c33 100%);
+  color: #e2e8f0;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  z-index: 1045;
+  border-right: 1px solid rgba(214, 185, 120, 0.16);
+  transition: width 0.22s ease, transform 0.25s ease;
+}
+
+.student-sidebar.collapsed {
+  width: 78px;
+}
+
+.student-sidebar.collapsed .student-sidebar-label,
+.student-sidebar.collapsed .student-brand-text,
+.student-sidebar.collapsed .student-nav-section {
+  display: none;
+}
+
+.student-sidebar .nav-link {
+  color: rgba(226, 232, 240, 0.78);
+  border-radius: 10px;
+  padding: 0.52rem 0.78rem;
+  display: flex;
+  align-items: center;
+  gap: 0.68rem;
+  font-size: 0.855rem;
+  font-weight: 500;
+  white-space: nowrap;
+  transition: background-color 0.16s ease, color 0.16s ease, transform 0.14s ease;
+}
+
+.student-sidebar .nav-link:hover {
+  color: #ffffff;
+  background-color: rgba(255, 255, 255, 0.08);
+}
+
+.student-sidebar .nav-link.active {
+  color: #ffffff;
+  font-weight: 600;
+  background: linear-gradient(135deg, #1e5eff 0%, #1648cc 100%);
+  box-shadow: 0 6px 18px rgba(30, 94, 255, 0.32);
+}
+
+.student-nav-section {
+  font-size: 0.67rem;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: rgba(214, 185, 120, 0.75);
+  padding: 0.75rem 0.78rem 0.25rem;
+}
+
+.student-hero-banner {
+  background:
+    radial-gradient(circle at 88% 18%, rgba(30, 94, 255, 0.32), transparent 46%),
+    radial-gradient(circle at 12% 90%, rgba(214, 185, 120, 0.22), transparent 42%),
+    linear-gradient(135deg, #102744 0%, #15345c 62%, #1d4375 100%);
+  color: #ffffff;
+  border-radius: 18px;
+  border: 1px solid rgba(214, 185, 120, 0.28);
+  box-shadow: var(--shadow-elevated);
+}
+
+.student-kpi-card {
+  background-color: var(--surface-white);
+  border: 1px solid var(--border-subtle);
+  border-radius: 16px;
+  box-shadow: var(--shadow-card);
+  transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+}
+
+.student-kpi-card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-elevated);
+  border-color: rgba(30, 94, 255, 0.38);
+}
+
+.student-page-enter {
+  animation: studentFadeSlide 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes studentFadeSlide {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.student-cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.student-cal-cell {
+  min-height: 62px;
+  border-radius: 10px;
+  border: 1px solid var(--border-subtle);
+  background-color: var(--surface-soft);
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  font-size: 0.78rem;
+  transition: border-color 0.15s ease;
+}
+
+.student-cal-cell--present {
+  border-color: rgba(22, 163, 106, 0.45);
+  background-color: rgba(22, 163, 106, 0.1);
+}
+
+.student-cal-cell--absent {
+  border-color: rgba(220, 69, 69, 0.5);
+  background-color: rgba(220, 69, 69, 0.11);
+}
+
+.student-cal-cell--late {
+  border-color: rgba(233, 162, 59, 0.55);
+  background-color: rgba(233, 162, 59, 0.12);
+}
+
+.student-cal-cell--leave {
+  border-color: rgba(30, 94, 255, 0.45);
+  background-color: rgba(30, 94, 255, 0.1);
+}
+
+.student-cal-cell--today {
+  box-shadow: 0 0 0 2px #1e5eff;
+}
+
+.student-notif-popover {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  width: min(370px, calc(100vw - 24px));
+  max-height: 430px;
+  overflow-y: auto;
+  z-index: 1060;
+  background-color: var(--surface-white);
+  border: 1px solid var(--border-subtle);
+  border-radius: 16px;
+  box-shadow: var(--shadow-elevated);
+}
+
+@media (max-width: 991.98px) {
+  .student-sidebar {
+    position: fixed;
+    left: 0;
+    transform: translateX(-100%);
+  }
+  .student-sidebar.open {
+    transform: translateX(0);
+  }
+}
+
+@media (max-width: 575.98px) {
+  .student-cal-grid {
+    gap: 4px;
+  }
+  .student-cal-cell {
+    min-height: 50px;
+    padding: 4px;
+    font-size: 0.72rem;
+  }
+}
+

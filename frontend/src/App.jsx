@@ -5,6 +5,7 @@ import { ThemeProvider } from './context/ThemeContext';
 import { LanguageProvider } from './context/LanguageContext';
 import PublicLayout from './layouts/PublicLayout';
 import ErpLayout from './layouts/ErpLayout';
+import StudentLayout from './layouts/StudentLayout';
 import ProtectedRoute from './routes/ProtectedRoute';
 import { LoadingSkeleton } from './components/UiComponents';
 import HomePage from './pages/public/HomePage';
@@ -52,6 +53,32 @@ const VerifyCertificatePage = lazy(() => import('./pages/public/VerifyCertificat
 const LoginPage = lazy(() => import('./pages/LoginPage'));
 
 const RoleDashboard = lazy(erpRouteImports['/erp']);
+
+const loadStudentAcademics = () => import('./student/StudentAcademicsPages');
+const loadStudentExamsResults = () => import('./student/StudentExamsResultsPages');
+const loadStudentFinanceLibraryTransport = () => import('./student/StudentFinanceLibraryTransportPages');
+const loadStudentCommunicationOps = () => import('./student/StudentCommunicationOpsPages');
+
+const StudentDashboardPage = lazy(() => import('./student/StudentDashboardPage'));
+const StudentProfilePage = lazy(() => import('./student/StudentProfilePage'));
+const StudentAttendancePage = lazy(() => import('./student/StudentAttendancePage'));
+const StudentTimetablePage = lazyNamed(loadStudentAcademics, 'StudentTimetablePage');
+const StudentSubjectsPage = lazyNamed(loadStudentAcademics, 'StudentSubjectsPage');
+const StudentStudyMaterialsPage = lazyNamed(loadStudentAcademics, 'StudentStudyMaterialsPage');
+const StudentOnlineLearningPage = lazyNamed(loadStudentAcademics, 'StudentOnlineLearningPage');
+const StudentHomeworkPage = lazy(() => import('./student/StudentHomeworkPage'));
+const StudentExaminationsPage = lazyNamed(loadStudentExamsResults, 'StudentExaminationsPage');
+const StudentResultsPage = lazyNamed(loadStudentExamsResults, 'StudentResultsPage');
+const StudentFeesPage = lazyNamed(loadStudentFinanceLibraryTransport, 'StudentFeesPage');
+const StudentLibraryPage = lazyNamed(loadStudentFinanceLibraryTransport, 'StudentLibraryPage');
+const StudentTransportPage = lazyNamed(loadStudentFinanceLibraryTransport, 'StudentTransportPage');
+const StudentAnnouncementsPage = lazyNamed(loadStudentCommunicationOps, 'StudentAnnouncementsPage');
+const StudentMessagesPage = lazyNamed(loadStudentCommunicationOps, 'StudentMessagesPage');
+const StudentEventsCalendarPage = lazyNamed(loadStudentCommunicationOps, 'StudentEventsCalendarPage');
+const StudentCertificatesPage = lazyNamed(loadStudentCommunicationOps, 'StudentCertificatesPage');
+const StudentLeavePage = lazyNamed(loadStudentCommunicationOps, 'StudentLeavePage');
+const StudentSupportPage = lazyNamed(loadStudentCommunicationOps, 'StudentSupportPage');
+const StudentSettingsPage = lazyNamed(loadStudentCommunicationOps, 'StudentSettingsPage');
 const StudentsModule = lazy(erpRouteImports['/erp/students']);
 const AdmissionsModule = lazy(erpRouteImports['/erp/admissions']);
 const StaffModule = lazy(erpRouteImports['/erp/staff']);
@@ -120,6 +147,37 @@ export default function App() {
           </Route>
 
           <Route path="/login" element={<LazyWrap><LoginPage /></LazyWrap>} />
+
+          {/* Dedicated Premium Student Portal (21 Navigation Modules) */}
+          <Route
+            path="/student"
+            element={
+              <ProtectedRoute roles={['STUDENT']}>
+                <StudentLayout />
+              </ProtectedRoute>
+            }
+          >
+            <Route index element={<LazyWrap><StudentDashboardPage /></LazyWrap>} />
+            <Route path="profile" element={<LazyWrap><StudentProfilePage /></LazyWrap>} />
+            <Route path="attendance" element={<LazyWrap><StudentAttendancePage /></LazyWrap>} />
+            <Route path="timetable" element={<LazyWrap><StudentTimetablePage /></LazyWrap>} />
+            <Route path="subjects" element={<LazyWrap><StudentSubjectsPage /></LazyWrap>} />
+            <Route path="homework" element={<LazyWrap><StudentHomeworkPage /></LazyWrap>} />
+            <Route path="examinations" element={<LazyWrap><StudentExaminationsPage /></LazyWrap>} />
+            <Route path="results" element={<LazyWrap><StudentResultsPage /></LazyWrap>} />
+            <Route path="materials" element={<LazyWrap><StudentStudyMaterialsPage /></LazyWrap>} />
+            <Route path="online-learning" element={<LazyWrap><StudentOnlineLearningPage /></LazyWrap>} />
+            <Route path="fees" element={<LazyWrap><StudentFeesPage /></LazyWrap>} />
+            <Route path="library" element={<LazyWrap><StudentLibraryPage /></LazyWrap>} />
+            <Route path="transport" element={<LazyWrap><StudentTransportPage /></LazyWrap>} />
+            <Route path="announcements" element={<LazyWrap><StudentAnnouncementsPage /></LazyWrap>} />
+            <Route path="messages" element={<LazyWrap><StudentMessagesPage /></LazyWrap>} />
+            <Route path="events" element={<LazyWrap><StudentEventsCalendarPage /></LazyWrap>} />
+            <Route path="certificates" element={<LazyWrap><StudentCertificatesPage /></LazyWrap>} />
+            <Route path="leave" element={<LazyWrap><StudentLeavePage /></LazyWrap>} />
+            <Route path="support" element={<LazyWrap><StudentSupportPage /></LazyWrap>} />
+            <Route path="settings" element={<LazyWrap><StudentSettingsPage /></LazyWrap>} />
+          </Route>
 
           {/* Product B & C: School Management ERP & Responsive Portals */}
           <Route

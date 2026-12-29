@@ -1,27 +1,43 @@
 package com.school.erp.academic;
 
+import com.lowagie.text.Document;
+import com.lowagie.text.Font;
+import com.lowagie.text.FontFactory;
+import com.lowagie.text.Paragraph;
+import com.lowagie.text.pdf.PdfWriter;
 import com.school.erp.common.AppConstants;
 import com.school.erp.common.FileStorageService;
 import com.school.erp.exception.BusinessRuleException;
 import com.school.erp.exception.ResourceNotFoundException;
+import com.school.erp.exception.UnauthorizedAccessException;
+import com.school.erp.school.School;
 import com.school.erp.school.SchoolService;
+import com.school.erp.security.SecurityGuard;
 import com.school.erp.security.UserPrincipal;
 import com.school.erp.staff.Staff;
 import com.school.erp.staff.StaffRepository;
 import com.school.erp.student.Student;
 import com.school.erp.student.StudentRepository;
+import com.school.erp.user.User;
+import com.school.erp.user.UserRepository;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import org.springframework.core.io.ByteArrayResource;
+import org.springframework.core.io.Resource;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.awt.Color;
+import java.io.ByteArrayOutputStream;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 @Service
 public class AcademicService {
@@ -38,8 +54,10 @@ public class AcademicService {
     private final StudyMaterialRepository studyMaterialRepository;
     private final StaffRepository staffRepository;
     private final StudentRepository studentRepository;
+    private final UserRepository userRepository;
     private final SchoolService schoolService;
     private final FileStorageService fileStorageService;
+    private final SecurityGuard securityGuard;
 
     public AcademicService(DepartmentRepository departmentRepository,
                            SchoolClassRepository classRepository,
@@ -53,8 +71,10 @@ public class AcademicService {
                            StudyMaterialRepository studyMaterialRepository,
                            StaffRepository staffRepository,
                            StudentRepository studentRepository,
+                           UserRepository userRepository,
                            SchoolService schoolService,
-                           FileStorageService fileStorageService) {
+                           FileStorageService fileStorageService,
+                           SecurityGuard securityGuard) {
         this.departmentRepository = departmentRepository;
         this.classRepository = classRepository;
         this.sectionRepository = sectionRepository;
@@ -67,8 +87,10 @@ public class AcademicService {
         this.studyMaterialRepository = studyMaterialRepository;
         this.staffRepository = staffRepository;
         this.studentRepository = studentRepository;
+        this.userRepository = userRepository;
         this.schoolService = schoolService;
         this.fileStorageService = fileStorageService;
+        this.securityGuard = securityGuard;
     }
 
     @Transactional(readOnly = true)
@@ -175,6 +197,12 @@ public class AcademicService {
         return timetableSlotRepository.findBySchoolIdOrderByDayOfWeekAscPeriodNumberAsc(schoolId);
     }
 
+    @Transactional(readOnly = true)
+    public List<TimetableSlot> getTimetableForPrincipal(UserPrincipal principal, UUID classId, UUID teacherId) {
+        UUID scopedClassId = enforceStudentClassScope(principal, classId);
+        return getTimetable(principal.getSchoolId(), scopedClassId, securityGuard.isStudentOnly(principal) ? null : teacherId);
+    }
+
     @Transactional
     public TimetableSlot createTimetableSlot(UUID schoolId, TimetableSlotDto dto) {
         UUID sessionId = dto.sessionId() != null ? dto.sessionId() : schoolService.getCurrentSession(schoolId).getId();
@@ -198,6 +226,12 @@ public class AcademicService {
         return classId != null
                 ? syllabusRepository.findBySchoolIdAndClassIdOrderByUnitNumberAsc(schoolId, classId)
                 : syllabusRepository.findBySchoolIdOrderByClassIdAscUnitNumberAsc(schoolId);
+    }
+
+    @Transactional(readOnly = true)
+    public List<SyllabusItem> listSyllabusForPrincipal(UserPrincipal principal, UUID classId) {
+        UUID scopedClassId = enforceStudentClassScope(principal, classId);
+        return listSyllabus(principal.getSchoolId(), scopedClassId);
     }
 
     @Transactional
@@ -226,6 +260,44 @@ public class AcademicService {
             return homeworkRepository.findBySchoolIdAndTeacherIdOrderByDueDateDesc(schoolId, teacherId);
         }
         return homeworkRepository.findBySchoolIdOrderByDueDateDesc(schoolId);
+    }
+
+    @Transactional(readOnly = true)
+    public List<Homework> listHomeworkForPrincipal(UserPrincipal principal, UUID classId, UUID teacherId) {
+        UUID scopedClassId = enforceStudentClassScope(principal, classId);
+        return listHomework(principal.getSchoolId(), scopedClassId, securityGuard.isStudentOnly(principal) ? null : teacherId);
+    }
+
+    @Transactional(readOnly = true)
+    public List<StudentHomeworkDto> listMyHomework(UserPrincipal principal) {
+        Student student = securityGuard.requireStudentByPrincipal(principal);
+        if (student.getCurrentClassId() == null) {
+            return List.of();
+        }
+        List<Homework> list = homeworkRepository.findBySchoolIdAndClassIdOrderByDueDateDesc(
+                principal.getSchoolId(), student.getCurrentClassId());
+        Map<UUID, HomeworkSubmission> subMap = submissionRepository.findByStudentIdOrderBySubmittedAtDesc(student.getId())
+                .stream().collect(Collectors.toMap(HomeworkSubmission::getHomeworkId, s -> s, (a, b) -> a));
+        Map<UUID, String> subjectNames = subjectRepository.findBySchoolIdAndActiveTrueOrderByNameAsc(principal.getSchoolId())
+                .stream().collect(Collectors.toMap(Subject::getId, Subject::getName));
+        Map<UUID, String> teacherNames = buildTeacherNameMap(principal.getSchoolId());
+        LocalDate today = LocalDate.now();
+        return list.stream().map(hw -> {
+            HomeworkSubmission sub = subMap.get(hw.getId());
+            boolean overdue = sub == null && hw.getDueDate() != null && today.isAfter(hw.getDueDate());
+            boolean canSubmit = sub == null
+                    || (sub.isResubmissionAllowed())
+                    || (!"CHECKED".equalsIgnoreCase(sub.getStatus()) && (hw.getDueDate() == null || !today.isAfter(hw.getDueDate())));
+            String computedStatus = sub != null ? sub.getStatus() : (overdue ? "OVERDUE" : "PENDING");
+            return new StudentHomeworkDto(
+                    hw.getId(), hw.getClassId(), hw.getSubjectId(),
+                    subjectNames.getOrDefault(hw.getSubjectId(), "Subject"),
+                    hw.getTeacherId(),
+                    teacherNames.getOrDefault(hw.getTeacherId(), "Subject Educator"),
+                    hw.getTitle(), hw.getDescription(), hw.getAssignedDate(), hw.getDueDate(),
+                    hw.getMaxScore(), hw.getAttachmentUrl(), computedStatus, overdue, canSubmit, sub
+            );
+        }).toList();
     }
 
     @Transactional
@@ -259,22 +331,33 @@ public class AcademicService {
     public HomeworkSubmission submitHomework(UserPrincipal principal, UUID homeworkId, String submissionText, MultipartFile file) {
         Student student = studentRepository.findByUserIdAndDeletedAtIsNull(principal.getUserId())
                 .orElseThrow(() -> new BusinessRuleException("Student profile not linked to current account"));
-        homeworkRepository.findById(homeworkId)
+        Homework hw = homeworkRepository.findById(homeworkId)
+                .filter(h -> h.getSchoolId().equals(principal.getSchoolId()))
                 .orElseThrow(() -> new ResourceNotFoundException("Homework not found"));
+        if (student.getCurrentClassId() == null || !hw.getClassId().equals(student.getCurrentClassId())) {
+            throw new UnauthorizedAccessException("Cannot submit homework belonging to another class");
+        }
 
-        HomeworkSubmission submission = submissionRepository.findByHomeworkIdAndStudentId(homeworkId, student.getId())
-                .orElseGet(() -> {
-                    HomeworkSubmission hs = new HomeworkSubmission();
-                    hs.setHomeworkId(homeworkId);
-                    hs.setStudentId(student.getId());
-                    return hs;
-                });
+        HomeworkSubmission existing = submissionRepository.findByHomeworkIdAndStudentId(homeworkId, student.getId()).orElse(null);
+        if (existing != null) {
+            if ("CHECKED".equalsIgnoreCase(existing.getStatus()) && !existing.isResubmissionAllowed()) {
+                throw new BusinessRuleException("Graded submission cannot be edited unless teacher grants resubmission");
+            }
+            if (hw.getDueDate() != null && LocalDate.now().isAfter(hw.getDueDate()) && !existing.isResubmissionAllowed()) {
+                throw new BusinessRuleException("Deadline has passed; editing is closed");
+            }
+        }
+
+        HomeworkSubmission submission = existing != null ? existing : new HomeworkSubmission();
+        submission.setHomeworkId(homeworkId);
+        submission.setStudentId(student.getId());
         submission.setSubmissionText(submissionText);
         if (file != null && !file.isEmpty()) {
             var stored = fileStorageService.store(file, "homework/" + homeworkId);
             submission.setAttachmentUrl(stored.relativePath());
         }
         submission.setSubmittedAt(Instant.now());
+        submission.setResubmissionAllowed(false);
         submission.setStatus("SUBMITTED");
         return submissionRepository.save(submission);
     }
@@ -290,6 +373,9 @@ public class AcademicService {
                 .orElseThrow(() -> new ResourceNotFoundException("Submission not found"));
         sub.setScore(dto.score());
         sub.setTeacherFeedback(dto.feedback());
+        if (dto.resubmissionAllowed() != null) {
+            sub.setResubmissionAllowed(dto.resubmissionAllowed());
+        }
         sub.setStatus("CHECKED");
         staffRepository.findByUserIdAndDeletedAtIsNull(principal.getUserId())
                 .ifPresent(t -> sub.setCheckedBy(t.getId()));
@@ -302,6 +388,105 @@ public class AcademicService {
         return classId != null
                 ? studyMaterialRepository.findBySchoolIdAndClassIdOrderByCreatedAtDesc(schoolId, classId)
                 : studyMaterialRepository.findBySchoolIdOrderByCreatedAtDesc(schoolId);
+    }
+
+    @Transactional(readOnly = true)
+    public List<StudyMaterial> listStudyMaterialsForPrincipal(UserPrincipal principal, UUID classId) {
+        UUID scopedClassId = enforceStudentClassScope(principal, classId);
+        return listStudyMaterials(principal.getSchoolId(), scopedClassId);
+    }
+
+    @Transactional(readOnly = true)
+    public MaterialDownload loadStudyMaterialDownload(UserPrincipal principal, UUID materialId) {
+        StudyMaterial sm = studyMaterialRepository.findById(materialId)
+                .filter(m -> m.getSchoolId().equals(principal.getSchoolId()))
+                .orElseThrow(() -> new ResourceNotFoundException("Study material not found"));
+        if (!securityGuard.canAccessClass(principal, sm.getClassId())) {
+            throw new UnauthorizedAccessException("Not authorized to access study material for this class");
+        }
+        if (sm.getFileUrl() != null && sm.getFileUrl().startsWith("seed/")) {
+            byte[] pdf = buildGeneratedStudyNotePdf(principal.getSchoolId(), sm);
+            String cleanName = sm.getTitle().replaceAll("[^a-zA-Z0-9_-]+", "_").toLowerCase() + ".pdf";
+            return new MaterialDownload(new ByteArrayResource(pdf), cleanName, "application/pdf");
+        }
+        Resource res = fileStorageService.loadAsResource(sm.getFileUrl());
+        return new MaterialDownload(res, res.getFilename() != null ? res.getFilename() : "material", "application/octet-stream");
+    }
+
+    @Transactional(readOnly = true)
+    public Resource loadHomeworkAttachment(UserPrincipal principal, UUID homeworkId) {
+        Homework hw = homeworkRepository.findById(homeworkId)
+                .filter(h -> h.getSchoolId().equals(principal.getSchoolId()))
+                .orElseThrow(() -> new ResourceNotFoundException("Homework not found"));
+        if (!securityGuard.canAccessClass(principal, hw.getClassId())) {
+            throw new UnauthorizedAccessException("Not authorized");
+        }
+        if (hw.getAttachmentUrl() == null || hw.getAttachmentUrl().isBlank()) {
+            throw new ResourceNotFoundException("No attachment for this assignment");
+        }
+        return fileStorageService.loadAsResource(hw.getAttachmentUrl());
+    }
+
+    @Transactional(readOnly = true)
+    public Resource loadSubmissionAttachment(UserPrincipal principal, UUID submissionId) {
+        HomeworkSubmission sub = submissionRepository.findById(submissionId)
+                .orElseThrow(() -> new ResourceNotFoundException("Submission not found"));
+        if (!securityGuard.canAccessStudent(principal, sub.getStudentId())) {
+            throw new UnauthorizedAccessException("Not authorized to access this submission");
+        }
+        if (sub.getAttachmentUrl() == null || sub.getAttachmentUrl().isBlank()) {
+            throw new ResourceNotFoundException("No uploaded file for this submission");
+        }
+        return fileStorageService.loadAsResource(sub.getAttachmentUrl());
+    }
+
+    private UUID enforceStudentClassScope(UserPrincipal principal, UUID requestedClassId) {
+        if (!securityGuard.isStudentOnly(principal)) {
+            return requestedClassId;
+        }
+        Student student = securityGuard.requireStudentByPrincipal(principal);
+        if (requestedClassId != null && !requestedClassId.equals(student.getCurrentClassId())) {
+            throw new UnauthorizedAccessException("Students may only access records assigned to their own class");
+        }
+        return student.getCurrentClassId();
+    }
+
+    private Map<UUID, String> buildTeacherNameMap(UUID schoolId) {
+        List<Staff> staff = staffRepository.findBySchoolIdAndTeacherTrueAndDeletedAtIsNull(schoolId);
+        List<UUID> userIds = staff.stream().map(Staff::getUserId).filter(u -> u != null).toList();
+        Map<UUID, String> users = userRepository.findAllById(userIds).stream()
+                .collect(Collectors.toMap(User::getId, User::getFullName));
+        return staff.stream().collect(Collectors.toMap(
+                Staff::getId,
+                s -> s.getUserId() != null ? users.getOrDefault(s.getUserId(), s.getEmployeeCode()) : s.getEmployeeCode()
+        ));
+    }
+
+    private byte[] buildGeneratedStudyNotePdf(UUID schoolId, StudyMaterial sm) {
+        School school = schoolService.getSchoolProfile(schoolId);
+        String subjectName = subjectRepository.findById(sm.getSubjectId()).map(Subject::getName).orElse("Subject");
+        try (ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            Document doc = new Document();
+            PdfWriter.getInstance(doc, out);
+            doc.open();
+            Font titleFont = FontFactory.getFont(FontFactory.HELVETICA_BOLD, 16, new Color(16, 39, 68));
+            Font subFont = FontFactory.getFont(FontFactory.HELVETICA_BOLD, 12, new Color(30, 94, 255));
+            Font bodyFont = FontFactory.getFont(FontFactory.HELVETICA, 11, Color.BLACK);
+            doc.add(new Paragraph(school.getName() + " — Digital Study Pack", titleFont));
+            doc.add(new Paragraph(subjectName + (sm.getChapterName() != null ? "  |  " + sm.getChapterName() : ""), subFont));
+            doc.add(new Paragraph(" "));
+            doc.add(new Paragraph(sm.getTitle(), titleFont));
+            doc.add(new Paragraph(" "));
+            doc.add(new Paragraph(sm.getDescription() != null ? sm.getDescription() : "", bodyFont));
+            if (sm.getVideoUrl() != null && !sm.getVideoUrl().isBlank()) {
+                doc.add(new Paragraph(" "));
+                doc.add(new Paragraph("Recorded Lecture Link: " + sm.getVideoUrl(), bodyFont));
+            }
+            doc.close();
+            return out.toByteArray();
+        } catch (Exception e) {
+            throw new IllegalStateException("Failed to build study material PDF", e);
+        }
     }
 
     @Transactional
@@ -329,5 +514,12 @@ public class AcademicService {
     public record TimetableSlotDto(UUID sessionId, @NotNull UUID classId, UUID sectionId, @NotNull UUID subjectId, UUID teacherId, @NotBlank String dayOfWeek, int periodNumber, @NotNull LocalTime startTime, @NotNull LocalTime endTime, String roomNumber) {}
     public record SyllabusDto(@NotNull UUID classId, @NotNull UUID subjectId, int unitNumber, @NotBlank String title, String description, LocalDate targetDate, int completionPercent) {}
     public record HomeworkDto(@NotNull UUID classId, UUID sectionId, @NotNull UUID subjectId, UUID teacherId, @NotBlank String title, @NotBlank String description, LocalDate assignedDate, @NotNull LocalDate dueDate, BigDecimal maxScore) {}
-    public record GradeSubmissionDto(@NotNull BigDecimal score, String feedback) {}
+    public record GradeSubmissionDto(@NotNull BigDecimal score, String feedback, Boolean resubmissionAllowed) {}
+    public record StudentHomeworkDto(
+            UUID id, UUID classId, UUID subjectId, String subjectName, UUID teacherId, String teacherName,
+            String title, String description, LocalDate assignedDate, LocalDate dueDate,
+            BigDecimal maxScore, String attachmentUrl, String status, boolean overdue,
+            boolean canSubmit, HomeworkSubmission submission
+    ) {}
+    public record MaterialDownload(Resource resource, String filename, String contentType) {}
 }

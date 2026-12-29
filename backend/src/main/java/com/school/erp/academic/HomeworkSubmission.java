@@ -4,6 +4,7 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.PrePersist;
+import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -35,11 +36,22 @@ public class HomeworkSubmission {
     private UUID checkedBy;
     @Column(name = "checked_at")
     private Instant checkedAt;
+    @Column(name = "resubmission_allowed", nullable = false)
+    private boolean resubmissionAllowed = false;
+    @Column(name = "updated_at", nullable = false)
+    private Instant updatedAt;
 
     @PrePersist
     protected void prePersist() {
         if (id == null) id = UUID.randomUUID();
-        if (submittedAt == null) submittedAt = Instant.now();
+        Instant now = Instant.now();
+        if (submittedAt == null) submittedAt = now;
+        if (updatedAt == null) updatedAt = now;
+    }
+
+    @PreUpdate
+    protected void preUpdate() {
+        updatedAt = Instant.now();
     }
 
     public UUID getId() { return id; }
@@ -64,4 +76,8 @@ public class HomeworkSubmission {
     public void setCheckedBy(UUID checkedBy) { this.checkedBy = checkedBy; }
     public Instant getCheckedAt() { return checkedAt; }
     public void setCheckedAt(Instant checkedAt) { this.checkedAt = checkedAt; }
+    public boolean isResubmissionAllowed() { return resubmissionAllowed; }
+    public void setResubmissionAllowed(boolean resubmissionAllowed) { this.resubmissionAllowed = resubmissionAllowed; }
+    public Instant getUpdatedAt() { return updatedAt; }
+    public void setUpdatedAt(Instant updatedAt) { this.updatedAt = updatedAt; }
 }

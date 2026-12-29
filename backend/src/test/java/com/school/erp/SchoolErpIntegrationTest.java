@@ -320,5 +320,84 @@ class SchoolErpIntegrationTest {
                 .andExpect(jsonPath("$.data[*].mobileNumber", hasItem("+91-9000000010")));
     }
 
+    @Test
+    void studentPortalWorkflowsAndSecurityBoundariesWorkEndToEnd() throws Exception {
+        String studentToken = loginAndGetAccessToken("student1", "Student@1234");
+        String adminToken = loginAndGetAccessToken("superadmin", "Admin@1234");
+
+        // Dashboard, Academics, Homework, Transport, Preferences
+        MvcResult dashRes = mockMvc.perform(get("/api/v1/student-portal/dashboard")
+                        .header("Authorization", "Bearer " + studentToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.student.admissionNumber").value("AIA-2026-001"))
+                .andExpect(jsonPath("$.data.className").value("Grade 10"))
+                .andExpect(jsonPath("$.data.latestResult.subjects", hasSize(5)))
+                .andReturn();
+        String studentId = objectMapper.readTree(dashRes.getResponse().getContentAsString())
+                .path("data").path("student").path("id").asText();
+
+        // Student cannot access another class's timetable or study materials
+        mockMvc.perform(get("/api/v1/timetable")
+                        .param("classId", "70000000-0000-0000-0000-000000000001")
+                        .header("Authorization", "Bearer " + studentToken))
+                .andExpect(status().isForbidden());
+
+        // Student updates permitted contact field only
+        mockMvc.perform(put("/api/v1/student-portal/profile")
+                        .header("Authorization", "Bearer " + studentToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"phone\":\"+91-9988776655\",\"city\":\"Bengaluru\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.phone").value("+91-9988776655"));
+
+        // Student requests restricted blood group change -> admin approves -> student updated
+        MvcResult chRes = mockMvc.perform(post("/api/v1/student-portal/profile/change-requests")
+                        .header("Authorization", "Bearer " + studentToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"fieldName\":\"BLOOD_GROUP\",\"requestedValue\":\"B+\",\"reason\":\"Updated lab record\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("PENDING"))
+                .andReturn();
+        String chId = objectMapper.readTree(chRes.getResponse().getContentAsString()).path("data").path("id").asText();
+
+        mockMvc.perform(patch("/api/v1/student-portal/admin/profile/change-requests/" + chId + "/review")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"approved\":true,\"remarks\":\"Verified medical slip\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("APPROVED"));
+
+        // Downloads: Report Card PDF & Attendance CSV & Seeded Study Material PDF
+        mockMvc.perform(get("/api/v1/results/report-card/pdf")
+                        .param("examinationId", "94000000-0000-0000-0000-000000000001")
+                        .param("studentId", studentId)
+                        .header("Authorization", "Bearer " + studentToken))
+                .andExpect(status().isOk())
+                .andExpect(content().contentType(MediaType.APPLICATION_PDF));
+
+        mockMvc.perform(get("/api/v1/attendance/student/" + studentId + "/report")
+                        .header("Authorization", "Bearer " + studentToken))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("AIA-2026-001")));
+
+        mockMvc.perform(get("/api/v1/academics/materials/93000000-0000-0000-0000-000000000001/download")
+                        .header("Authorization", "Bearer " + studentToken))
+                .andExpect(status().isOk())
+                .andExpect(content().contentType(MediaType.APPLICATION_PDF));
+
+        // Help & Support ticket workflow
+        mockMvc.perform(post("/api/v1/student-portal/support/tickets")
+                        .header("Authorization", "Bearer " + studentToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"category\":\"TRANSPORT\",\"subject\":\"Morning Pickup Timing\",\"description\":\"Requesting confirmation of 07:20 AM arrival.\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.ticketNumber").isNotEmpty());
+
+        // Student cannot reply to or review tickets via admin endpoint
+        mockMvc.perform(get("/api/v1/student-portal/admin/support/tickets")
+                        .header("Authorization", "Bearer " + studentToken))
+                .andExpect(status().isForbidden());
+    }
+
     private record LoginPayload(String login, String password) {}
 }

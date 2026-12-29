@@ -1,6 +1,7 @@
 package com.school.erp.security;
 
 import com.school.erp.academic.ClassSubjectRepository;
+import com.school.erp.exception.UnauthorizedAccessException;
 import com.school.erp.staff.Staff;
 import com.school.erp.staff.StaffRepository;
 import com.school.erp.student.Guardian;
@@ -11,6 +12,7 @@ import com.school.erp.student.StudentRepository;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 @Component("securityGuard")
@@ -90,7 +92,37 @@ public class SecurityGuard {
                     .map(s -> classId.equals(s.getCurrentClassId()))
                     .orElse(false);
         }
+        if (principal.hasRole("PARENT")) {
+            return getLinkedStudentIds(principal).stream()
+                    .anyMatch(sid -> studentRepository.findById(sid)
+                            .map(s -> classId.equals(s.getCurrentClassId()))
+                            .orElse(false));
+        }
         return false;
+    }
+
+    public boolean isStudentOnly(UserPrincipal principal) {
+        return principal != null
+                && principal.hasRole("STUDENT")
+                && !isAdminOrExecutive(principal)
+                && !principal.hasRole("TEACHER")
+                && !principal.hasRole("PARENT")
+                && !principal.hasRole("ACCOUNTANT")
+                && !principal.hasRole("HR_MANAGER")
+                && !principal.hasRole("LIBRARIAN")
+                && !principal.hasRole("RECEPTIONIST")
+                && !principal.hasRole("TRANSPORT_MANAGER");
+    }
+
+    public Optional<Student> findStudentByPrincipal(UserPrincipal principal) {
+        if (principal == null) return Optional.empty();
+        return studentRepository.findByUserIdAndDeletedAtIsNull(principal.getUserId())
+                .filter(s -> s.getSchoolId().equals(principal.getSchoolId()));
+    }
+
+    public Student requireStudentByPrincipal(UserPrincipal principal) {
+        return findStudentByPrincipal(principal)
+                .orElseThrow(() -> new UnauthorizedAccessException("Linked student profile required"));
     }
 
     public List<UUID> getLinkedStudentIds(UserPrincipal principal) {

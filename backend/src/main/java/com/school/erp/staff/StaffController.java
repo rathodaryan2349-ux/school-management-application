@@ -5,10 +5,15 @@ import com.school.erp.common.AppConstants;
 import com.school.erp.common.PagedResponse;
 import com.school.erp.security.UserPrincipal;
 import jakarta.validation.Valid;
+import org.springframework.core.io.Resource;
 import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -96,6 +101,33 @@ public class StaffController {
             @Valid @RequestBody StaffService.SubmitLeaveDto dto) {
         return ApiResponse.ok("Leave request submitted",
                 staffService.submitLeaveRequest(principal.getSchoolId(), principal.getUserId(), dto));
+    }
+
+    @PostMapping("/leaves/with-attachment")
+    @PreAuthorize("isAuthenticated()")
+    public ApiResponse<LeaveRequest> submitLeaveWithAttachment(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @RequestParam String leaveType,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate,
+            @RequestParam String reason,
+            @RequestParam(required = false) UUID studentId,
+            @RequestParam(required = false) MultipartFile file) {
+        StaffService.SubmitLeaveDto dto = new StaffService.SubmitLeaveDto(studentId, leaveType, startDate, endDate, reason);
+        return ApiResponse.ok("Leave request submitted",
+                staffService.submitLeaveRequest(principal.getSchoolId(), principal.getUserId(), dto, file));
+    }
+
+    @GetMapping("/leaves/{id}/attachment")
+    @PreAuthorize("isAuthenticated()")
+    public ResponseEntity<Resource> downloadLeaveAttachment(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @PathVariable UUID id) {
+        Resource resource = staffService.loadLeaveAttachment(principal, id);
+        return ResponseEntity.ok()
+                .contentType(MediaType.APPLICATION_OCTET_STREAM)
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + resource.getFilename() + "\"")
+                .body(resource);
     }
 
     @GetMapping("/leaves")

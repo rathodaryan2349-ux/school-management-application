@@ -30,6 +30,10 @@ public class StudyMaterial {
     private String resourceType = "DOCUMENT";
     @Column(name = "file_url", nullable = false, length = 500)
     private String fileUrl;
+    @Column(name = "chapter_name", length = 160)
+    private String chapterName;
+    @Column(name = "video_url", length = 500)
+    private String videoUrl;
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -57,6 +61,10 @@ public class StudyMaterial {
     public void setResourceType(String resourceType) { this.resourceType = resourceType; }
     public String getFileUrl() { return fileUrl; }
     public void setFileUrl(String fileUrl) { this.fileUrl = fileUrl; }
+    public String getChapterName() { return chapterName; }
+    public void setChapterName(String chapterName) { this.chapterName = chapterName; }
+    public String getVideoUrl() { return videoUrl; }
+    public void setVideoUrl(String videoUrl) { this.videoUrl = videoUrl; }
     public Instant getCreatedAt() { return createdAt; }
     public void setCreatedAt(Instant createdAt) { this.createdAt = createdAt; }
 }

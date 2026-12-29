@@ -42,8 +42,10 @@ export default function LoginPage() {
     setError('');
     setSubmitting(true);
     try {
-      await login(loginInput, password);
-      navigate('/erp');
+      const loggedUser = await login(loginInput, password);
+      const roles = loggedUser?.roles || [];
+      const isPureStudent = roles.includes('STUDENT') && roles.every((r) => r === 'STUDENT');
+      navigate(isPureStudent ? '/student' : '/erp');
     } catch (err) {
       setError(extractErrorMessage(err, 'Invalid credentials'));
     } finally {

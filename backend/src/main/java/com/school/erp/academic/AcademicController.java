@@ -5,6 +5,10 @@ import com.school.erp.common.AppConstants;
 import com.school.erp.security.SecurityGuard;
 import com.school.erp.security.UserPrincipal;
 import jakarta.validation.Valid;
+import org.springframework.core.io.Resource;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
@@ -126,7 +130,7 @@ public class AcademicController {
             @AuthenticationPrincipal UserPrincipal principal,
             @RequestParam(required = false) UUID classId,
             @RequestParam(required = false) UUID teacherId) {
-        return ApiResponse.ok(academicService.getTimetable(principal.getSchoolId(), classId, teacherId));
+        return ApiResponse.ok(academicService.getTimetableForPrincipal(principal, classId, teacherId));
     }
 
     @PostMapping("/timetable")
@@ -142,7 +146,7 @@ public class AcademicController {
     public ApiResponse<List<SyllabusItem>> listSyllabus(
             @AuthenticationPrincipal UserPrincipal principal,
             @RequestParam(required = false) UUID classId) {
-        return ApiResponse.ok(academicService.listSyllabus(principal.getSchoolId(), classId));
+        return ApiResponse.ok(academicService.listSyllabusForPrincipal(principal, classId));
     }
 
     @PostMapping("/academics/syllabus")
@@ -159,7 +163,38 @@ public class AcademicController {
             @AuthenticationPrincipal UserPrincipal principal,
             @RequestParam(required = false) UUID classId,
             @RequestParam(required = false) UUID teacherId) {
-        return ApiResponse.ok(academicService.listHomework(principal.getSchoolId(), classId, teacherId));
+        return ApiResponse.ok(academicService.listHomeworkForPrincipal(principal, classId, teacherId));
+    }
+
+    @GetMapping("/homework/my")
+    @PreAuthorize("hasRole('STUDENT')")
+    public ApiResponse<List<AcademicService.StudentHomeworkDto>> listMyHomework(
+            @AuthenticationPrincipal UserPrincipal principal) {
+        return ApiResponse.ok(academicService.listMyHomework(principal));
+    }
+
+    @GetMapping("/homework/{id}/download")
+    @PreAuthorize("isAuthenticated()")
+    public ResponseEntity<Resource> downloadHomeworkAttachment(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @PathVariable UUID id) {
+        Resource res = academicService.loadHomeworkAttachment(principal, id);
+        return ResponseEntity.ok()
+                .contentType(MediaType.APPLICATION_OCTET_STREAM)
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + res.getFilename() + "\"")
+                .body(res);
+    }
+
+    @GetMapping("/homework/submissions/{submissionId}/download")
+    @PreAuthorize("isAuthenticated()")
+    public ResponseEntity<Resource> downloadSubmissionAttachment(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @PathVariable UUID submissionId) {
+        Resource res = academicService.loadSubmissionAttachment(principal, submissionId);
+        return ResponseEntity.ok()
+                .contentType(MediaType.APPLICATION_OCTET_STREAM)
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + res.getFilename() + "\"")
+                .body(res);
     }
 
     @PostMapping("/homework")
@@ -200,7 +235,19 @@ public class AcademicController {
     public ApiResponse<List<StudyMaterial>> listMaterials(
             @AuthenticationPrincipal UserPrincipal principal,
             @RequestParam(required = false) UUID classId) {
-        return ApiResponse.ok(academicService.listStudyMaterials(principal.getSchoolId(), classId));
+        return ApiResponse.ok(academicService.listStudyMaterialsForPrincipal(principal, classId));
+    }
+
+    @GetMapping("/academics/materials/{id}/download")
+    @PreAuthorize("isAuthenticated()")
+    public ResponseEntity<Resource> downloadMaterial(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @PathVariable UUID id) {
+        AcademicService.MaterialDownload dl = academicService.loadStudyMaterialDownload(principal, id);
+        return ResponseEntity.ok()
+                .contentType(MediaType.parseMediaType(dl.contentType()))
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + dl.filename() + "\"")
+                .body(dl.resource());
     }
 
     @PostMapping("/academics/materials")

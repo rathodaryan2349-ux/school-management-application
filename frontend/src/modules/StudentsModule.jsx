@@ -15,6 +15,7 @@ export default function StudentsModule() {
   const [success, setSuccess] = useState('');
   const [showForm, setShowForm] = useState(false);
   const [selectedDetail, setSelectedDetail] = useState(null);
+  const [changeRequests, setChangeRequests] = useState([]);
 
   const [form, setForm] = useState({
     firstName: '', lastName: '', dateOfBirth: '', gender: 'MALE',
@@ -24,18 +25,24 @@ export default function StudentsModule() {
   });
 
   const canWrite = hasAnyRole('SUPER_ADMIN', 'SCHOOL_ADMIN', 'RECEPTIONIST');
+  const canApproveChanges = hasAnyRole('SUPER_ADMIN', 'SCHOOL_ADMIN', 'PRINCIPAL');
 
   const loadData = async () => {
     setLoading(true);
     try {
-      const [stuRes, clsRes, secRes] = await Promise.all([
+      const reqs = [
         apiClient.get('/students', { params: { search: search || undefined, classId: classFilter || undefined, size: 50 } }),
         apiClient.get('/academics/classes'),
         apiClient.get('/academics/sections'),
-      ]);
+      ];
+      if (canApproveChanges) {
+        reqs.push(apiClient.get('/student-portal/admin/profile/change-requests'));
+      }
+      const [stuRes, clsRes, secRes, chRes] = await Promise.all(reqs);
       setStudents(stuRes.data?.data?.content || []);
       setClasses(clsRes.data?.data || []);
       setSections(secRes.data?.data || []);
+      if (chRes) setChangeRequests(chRes.data?.data || []);
     } catch (err) {
       setError(extractErrorMessage(err, 'Failed to load students'));
     } finally {
@@ -249,6 +256,62 @@ export default function StudentsModule() {
                 ))}
               </ul>
             </div>
+          </div>
+        </div>
+      )}
+
+      {canApproveChanges && changeRequests.length > 0 && (
+        <div className="card-enterprise overflow-hidden mt-4">
+          <div className="p-3 border-bottom surface-soft fw-bold small text-navy">
+            Student Profile Correction Requests ({changeRequests.filter((r) => r.status === 'PENDING').length} pending)
+          </div>
+          <div className="table-responsive">
+            <table className="table table-enterprise mb-0">
+              <thead><tr><th>Field</th><th>Current</th><th>Requested</th><th>Reason</th><th>Status</th><th className="text-end">Action</th></tr></thead>
+              <tbody>
+                {changeRequests.map((cr) => (
+                  <tr key={cr.id}>
+                    <td className="fw-semibold small">{cr.fieldName}</td>
+                    <td className="small text-secondary">{cr.currentValue || '—'}</td>
+                    <td className="small fw-semibold text-navy">{cr.requestedValue}</td>
+                    <td className="small text-secondary">{cr.reason || '—'}</td>
+                    <td><StatusBadge status={cr.status} /></td>
+                    <td className="text-end">
+                      {cr.status === 'PENDING' && (
+                        <div className="btn-group btn-group-sm">
+                          <button
+                            type="button"
+                            className="btn btn-outline-success"
+                            onClick={async () => {
+                              await apiClient.patch(`/student-portal/admin/profile/change-requests/${cr.id}/review`, {
+                                approved: true, remarks: 'Approved by administration',
+                              });
+                              setSuccess('Profile correction approved and applied.');
+                              loadData();
+                            }}
+                          >
+                            Approve
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-outline-danger"
+                            onClick={async () => {
+                              await apiClient.patch(`/student-portal/admin/profile/change-requests/${cr.id}/review`, {
+                                approved: false, remarks: 'Supporting proof required',
+                              });
+                              setSuccess('Request rejected.');
+                              loadData();
+                            }}
+                          >
+                            Reject
+                          </button>
+                        </div>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
         </div>
       )}

@@ -105,6 +105,7 @@ export function VisitorsModule() {
 export function CertificatesModule() {
   const { hasAnyRole } = useAuth();
   const [certs, setCerts] = useState([]);
+  const [certRequests, setCertRequests] = useState([]);
   const [students, setStudents] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -117,10 +118,14 @@ export function CertificatesModule() {
     setLoading(true);
     try {
       const reqs = [apiClient.get('/certificates')];
-      if (canIssue) reqs.push(apiClient.get('/students', { params: { size: 100 } }));
-      const [cRes, sRes] = await Promise.all(reqs);
+      if (canIssue) {
+        reqs.push(apiClient.get('/students', { params: { size: 100 } }));
+        reqs.push(apiClient.get('/student-portal/admin/certificates/requests'));
+      }
+      const [cRes, sRes, crRes] = await Promise.all(reqs);
       setCerts(cRes.data?.data || []);
       if (sRes) setStudents(sRes.data?.data?.content || []);
+      if (crRes) setCertRequests(crRes.data?.data || []);
     } catch (err) {
       setError(extractErrorMessage(err, 'Failed to load certificates'));
     } finally {
@@ -209,6 +214,60 @@ export function CertificatesModule() {
           </table>
         </div>
       </div>
+
+      {canIssue && certRequests.length > 0 && (
+        <div className="card-enterprise overflow-hidden mt-4">
+          <div className="p-3 border-bottom surface-soft fw-bold small text-navy">
+            Student Certificate Requests ({certRequests.filter((r) => r.status === 'PENDING').length} pending)
+          </div>
+          <div className="table-responsive">
+            <table className="table table-enterprise mb-0">
+              <thead><tr><th>Type</th><th>Purpose</th><th>Status</th><th className="text-end">Action</th></tr></thead>
+              <tbody>
+                {certRequests.map((req) => (
+                  <tr key={req.id}>
+                    <td className="fw-semibold small">{req.certificateType}</td>
+                    <td className="small">{req.purpose}</td>
+                    <td><StatusBadge status={req.status} /></td>
+                    <td className="text-end">
+                      {req.status === 'PENDING' && (
+                        <div className="btn-group btn-group-sm">
+                          <button
+                            type="button"
+                            className="btn btn-outline-success"
+                            onClick={async () => {
+                              await apiClient.patch(`/student-portal/admin/certificates/requests/${req.id}/review`, {
+                                approved: true, remarks: 'Issued by School Office',
+                              });
+                              setSuccess('Certificate approved and issued.');
+                              load();
+                            }}
+                          >
+                            Approve &amp; Issue
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-outline-danger"
+                            onClick={async () => {
+                              await apiClient.patch(`/student-portal/admin/certificates/requests/${req.id}/review`, {
+                                approved: false, remarks: 'Please verify details with office',
+                              });
+                              setSuccess('Certificate request rejected.');
+                              load();
+                            }}
+                          >
+                            Reject
+                          </button>
+                        </div>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

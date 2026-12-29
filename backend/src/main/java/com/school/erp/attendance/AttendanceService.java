@@ -83,10 +83,28 @@ public class AttendanceService {
                 : attendanceRepository.findByStudentIdOrderByAttendanceDateDesc(studentId);
         long total = records.size();
         long present = records.stream().filter(r -> "PRESENT".equals(r.getStatus()) || "LATE".equals(r.getStatus())).count();
+        long late = records.stream().filter(r -> "LATE".equals(r.getStatus())).count();
         long absent = records.stream().filter(r -> "ABSENT".equals(r.getStatus())).count();
         long leave = records.stream().filter(r -> "LEAVE".equals(r.getStatus())).count();
         double percentage = total == 0 ? 100.0 : Math.round((present * 1000.0 / total)) / 10.0;
-        return new StudentAttendanceSummary(studentId, total, present, absent, leave, percentage, percentage < 75.0, records);
+        return new StudentAttendanceSummary(studentId, total, present, absent, leave, late, percentage, percentage < 75.0, records);
+    }
+
+    @Transactional(readOnly = true)
+    public byte[] exportStudentAttendanceCsv(UserPrincipal principal, UUID studentId, LocalDate from, LocalDate to) {
+        StudentAttendanceSummary summary = getStudentAttendance(principal, studentId, from, to);
+        Student student = studentRepository.findById(studentId).orElse(null);
+        StringBuilder sb = new StringBuilder();
+        sb.append("Admission No,Student Name,Date,Status,Remarks,Source\n");
+        String adm = student != null ? student.getAdmissionNumber() : "";
+        String name = student != null ? student.getFullName().replace(",", " ") : "";
+        for (AttendanceRecord r : summary.records()) {
+            String rem = r.getRemarks() == null ? "" : r.getRemarks().replace(",", " ").replace("\n", " ");
+            sb.append(adm).append(',').append(name).append(',').append(r.getAttendanceDate())
+                    .append(',').append(r.getStatus()).append(',').append(rem)
+                    .append(',').append(r.getSource()).append('\n');
+        }
+        return sb.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8);
     }
 
     @Transactional(readOnly = true)
@@ -120,7 +138,7 @@ public class AttendanceService {
     ) {}
 
     public record StudentAttendanceSummary(
-            UUID studentId, long totalDays, long presentDays, long absentDays, long leaveDays,
+            UUID studentId, long totalDays, long presentDays, long absentDays, long leaveDays, long lateDays,
             double percentage, boolean lowAttendanceAlert, List<AttendanceRecord> records
     ) {}
 

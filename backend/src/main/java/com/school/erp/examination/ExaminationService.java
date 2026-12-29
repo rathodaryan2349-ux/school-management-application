@@ -1,10 +1,17 @@
 package com.school.erp.examination;
 
+import com.lowagie.text.Document;
+import com.lowagie.text.Font;
+import com.lowagie.text.FontFactory;
+import com.lowagie.text.Paragraph;
+import com.lowagie.text.pdf.PdfPTable;
+import com.lowagie.text.pdf.PdfWriter;
 import com.school.erp.academic.Subject;
 import com.school.erp.academic.SubjectRepository;
 import com.school.erp.exception.BusinessRuleException;
 import com.school.erp.exception.ResourceNotFoundException;
 import com.school.erp.exception.UnauthorizedAccessException;
+import com.school.erp.school.School;
 import com.school.erp.school.SchoolService;
 import com.school.erp.security.SecurityGuard;
 import com.school.erp.security.UserPrincipal;
@@ -15,6 +22,8 @@ import jakarta.validation.constraints.NotNull;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.awt.Color;
+import java.io.ByteArrayOutputStream;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
@@ -61,6 +70,14 @@ public class ExaminationService {
                 : examRepository.findBySchoolIdOrderByStartDateDesc(schoolId);
     }
 
+    @Transactional(readOnly = true)
+    public List<Examination> listUpcomingExaminations(UUID schoolId) {
+        LocalDate cutoff = LocalDate.now().minusDays(1);
+        return examRepository.findBySchoolIdOrderByStartDateDesc(schoolId).stream()
+                .filter(e -> e.getEndDate() == null || !e.getEndDate().isBefore(cutoff))
+                .toList();
+    }
+
     @Transactional
     public Examination createExamination(UUID schoolId, CreateExamDto dto) {
         if (dto.endDate().isBefore(dto.startDate())) {
@@ -89,10 +106,63 @@ public class ExaminationService {
     }
 
     @Transactional(readOnly = true)
-    public List<ExamSchedule> listSchedules(UUID examId, UUID classId) {
-        return classId != null
-                ? scheduleRepository.findByExaminationIdAndClassIdOrderByExamDateAsc(examId, classId)
+    public List<ExamSchedule> listSchedules(UserPrincipal principal, UUID examId, UUID classId) {
+        UUID effectiveClassId = classId;
+        if (securityGuard.isStudentOnly(principal)) {
+            Student st = securityGuard.requireStudentByPrincipal(principal);
+            if (classId != null && !classId.equals(st.getCurrentClassId())) {
+                throw new UnauthorizedAccessException("Students may only view examination schedules for their own class");
+            }
+            effectiveClassId = st.getCurrentClassId();
+        }
+        return effectiveClassId != null
+                ? scheduleRepository.findByExaminationIdAndClassIdOrderByExamDateAsc(examId, effectiveClassId)
                 : scheduleRepository.findByExaminationIdOrderByExamDateAsc(examId);
+    }
+
+    @Transactional(readOnly = true)
+    public byte[] generateReportCardPdf(UserPrincipal principal, UUID examId, UUID studentId) {
+        ReportCardDto card = getStudentReportCard(principal, examId, studentId);
+        School school = schoolService.getSchoolProfile(principal.getSchoolId());
+        try (ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            Document doc = new Document();
+            PdfWriter.getInstance(doc, out);
+            doc.open();
+            Font heading = FontFactory.getFont(FontFactory.HELVETICA_BOLD, 18, new Color(16, 39, 68));
+            Font sub = FontFactory.getFont(FontFactory.HELVETICA_BOLD, 12, new Color(30, 94, 255));
+            Font body = FontFactory.getFont(FontFactory.HELVETICA, 10, Color.BLACK);
+            Font bold = FontFactory.getFont(FontFactory.HELVETICA_BOLD, 10, new Color(16, 39, 68));
+
+            doc.add(new Paragraph(school.getName(), heading));
+            doc.add(new Paragraph("OFFICIAL ACADEMIC REPORT CARD — " + card.examinationName(), sub));
+            doc.add(new Paragraph(" "));
+            doc.add(new Paragraph("Student: " + card.studentName() + "   |   Admission No: " + card.admissionNumber(), body));
+            doc.add(new Paragraph("Overall Score: " + card.totalMarks() + " / " + card.maxMarks()
+                    + "   (" + card.percentage() + "%)   |   Overall Grade: " + card.overallGrade(), bold));
+            doc.add(new Paragraph(" "));
+
+            PdfPTable table = new PdfPTable(7);
+            table.setWidthPercentage(100);
+            for (String h : new String[]{"Subject", "Theory", "Practical", "Internal", "Total", "Max", "Grade"}) {
+                table.addCell(new Paragraph(h, bold));
+            }
+            for (SubjectMarkView s : card.subjects()) {
+                table.addCell(new Paragraph(s.subjectName(), body));
+                table.addCell(new Paragraph(String.valueOf(s.theoryMarks()), body));
+                table.addCell(new Paragraph(String.valueOf(s.practicalMarks()), body));
+                table.addCell(new Paragraph(String.valueOf(s.internalMarks()), body));
+                table.addCell(new Paragraph(s.absent() ? "AB" : String.valueOf(s.totalMarks()), bold));
+                table.addCell(new Paragraph(String.valueOf(s.maxMarks()), body));
+                table.addCell(new Paragraph(s.grade() == null ? "-" : s.grade(), bold));
+            }
+            doc.add(table);
+            doc.add(new Paragraph(" "));
+            doc.add(new Paragraph("Generated by Aurelia School ERP Academic Office.", body));
+            doc.close();
+            return out.toByteArray();
+        } catch (Exception e) {
+            throw new IllegalStateException("Failed to generate report card PDF", e);
+        }
     }
 
     @Transactional

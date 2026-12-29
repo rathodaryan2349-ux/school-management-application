@@ -1,8 +1,13 @@
 package com.school.erp.staff;
 
+import com.school.erp.common.FileStorageService;
 import com.school.erp.common.PagedResponse;
 import com.school.erp.exception.BusinessRuleException;
 import com.school.erp.exception.ResourceNotFoundException;
+import com.school.erp.exception.UnauthorizedAccessException;
+import com.school.erp.security.UserPrincipal;
+import com.school.erp.student.Student;
+import com.school.erp.student.StudentRepository;
 import com.school.erp.user.Role;
 import com.school.erp.user.RoleRepository;
 import com.school.erp.user.User;
@@ -10,10 +15,12 @@ import com.school.erp.user.UserRepository;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import org.springframework.core.io.Resource;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -31,6 +38,8 @@ public class StaffService {
     private final LeaveRequestRepository leaveRequestRepository;
     private final UserRepository userRepository;
     private final RoleRepository roleRepository;
+    private final StudentRepository studentRepository;
+    private final FileStorageService fileStorageService;
     private final PasswordEncoder passwordEncoder;
 
     public StaffService(StaffRepository staffRepository,
@@ -38,12 +47,16 @@ public class StaffService {
                         LeaveRequestRepository leaveRequestRepository,
                         UserRepository userRepository,
                         RoleRepository roleRepository,
+                        StudentRepository studentRepository,
+                        FileStorageService fileStorageService,
                         PasswordEncoder passwordEncoder) {
         this.staffRepository = staffRepository;
         this.staffAttendanceRepository = staffAttendanceRepository;
         this.leaveRequestRepository = leaveRequestRepository;
         this.userRepository = userRepository;
         this.roleRepository = roleRepository;
+        this.studentRepository = studentRepository;
+        this.fileStorageService = fileStorageService;
         this.passwordEncoder = passwordEncoder;
     }
 
@@ -152,14 +165,25 @@ public class StaffService {
 
     @Transactional
     public LeaveRequest submitLeaveRequest(UUID schoolId, UUID requesterUserId, SubmitLeaveDto dto) {
+        return submitLeaveRequest(schoolId, requesterUserId, dto, null);
+    }
+
+    @Transactional
+    public LeaveRequest submitLeaveRequest(UUID schoolId, UUID requesterUserId, SubmitLeaveDto dto, MultipartFile attachment) {
         if (dto.endDate().isBefore(dto.startDate())) {
             throw new BusinessRuleException("Leave end date cannot be before start date");
         }
         LeaveRequest req = new LeaveRequest();
         req.setSchoolId(schoolId);
         req.setRequesterUserId(requesterUserId);
-        req.setStudentId(dto.studentId());
-        if (dto.studentId() == null) {
+        UUID linkedStudentId = dto.studentId();
+        if (linkedStudentId == null) {
+            linkedStudentId = studentRepository.findByUserIdAndDeletedAtIsNull(requesterUserId)
+                    .map(Student::getId)
+                    .orElse(null);
+        }
+        req.setStudentId(linkedStudentId);
+        if (linkedStudentId == null) {
             staffRepository.findByUserIdAndDeletedAtIsNull(requesterUserId)
                     .ifPresent(s -> req.setStaffId(s.getId()));
         }
@@ -168,7 +192,27 @@ public class StaffService {
         req.setEndDate(dto.endDate());
         req.setReason(dto.reason().trim());
         req.setStatus("PENDING");
+        if (attachment != null && !attachment.isEmpty()) {
+            var stored = fileStorageService.store(attachment, "leaves/" + requesterUserId);
+            req.setAttachmentPath(stored.relativePath());
+        }
         return leaveRequestRepository.save(req);
+    }
+
+    @Transactional(readOnly = true)
+    public Resource loadLeaveAttachment(UserPrincipal principal, UUID leaveId) {
+        LeaveRequest req = leaveRequestRepository.findById(leaveId)
+                .filter(l -> l.getSchoolId().equals(principal.getSchoolId()))
+                .orElseThrow(() -> new ResourceNotFoundException("Leave request not found"));
+        boolean isReviewer = principal.hasRole("SUPER_ADMIN") || principal.hasRole("SCHOOL_ADMIN")
+                || principal.hasRole("PRINCIPAL") || principal.hasRole("HR_MANAGER") || principal.hasRole("TEACHER");
+        if (!isReviewer && !req.getRequesterUserId().equals(principal.getUserId())) {
+            throw new UnauthorizedAccessException("Not authorized to access this leave attachment");
+        }
+        if (req.getAttachmentPath() == null || req.getAttachmentPath().isBlank()) {
+            throw new ResourceNotFoundException("No attachment found on this leave request");
+        }
+        return fileStorageService.loadAsResource(req.getAttachmentPath());
     }
 
     @Transactional(readOnly = true)

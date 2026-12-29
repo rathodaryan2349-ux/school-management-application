@@ -18,6 +18,7 @@ import com.school.erp.user.UserRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.CommandLineRunner;
+import org.springframework.core.annotation.Order;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -28,6 +29,7 @@ import java.util.Set;
 import java.util.UUID;
 
 @Component
+@Order(1)
 public class BootstrapDataRunner implements CommandLineRunner {
 
     private static final Logger log = LoggerFactory.getLogger(BootstrapDataRunner.class);

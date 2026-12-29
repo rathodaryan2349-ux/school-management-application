@@ -5,6 +5,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import LoginPage from '../pages/LoginPage';
 import VerifyCertificatePage from '../pages/public/VerifyCertificatePage';
 import BookTour3D from '../components/BookTour3D';
+import StudentLayout from '../layouts/StudentLayout';
 import { AuthProvider } from '../context/AuthContext';
 import ProtectedRoute from '../routes/ProtectedRoute';
 import { CAMPUS_PHOTO_SLOTS, getCampusPhotos, saveCampusPhoto, resetAllCampusPhotos } from '../utils/campusPhotos';
@@ -118,5 +119,29 @@ describe('School ERP Frontend Core Flows', () => {
     // Only one page step occurred; remaining inertial impulses are locked out
     expect(scrollToSpy).toHaveBeenCalledTimes(1);
     scrollToSpy.mockRestore();
+  });
+
+  it('renders StudentLayout with all 21 required Student Portal navigation items', () => {
+    render(
+      <AuthProvider>
+        <MemoryRouter initialEntries={['/student']}>
+          <Routes>
+            <Route path="/student" element={<StudentLayout />}>
+              <Route index element={<div>Student Overview</div>} />
+            </Route>
+          </Routes>
+        </MemoryRouter>
+      </AuthProvider>
+    );
+    const requiredNav = [
+      'Dashboard', 'My Profile', 'Attendance', 'My Timetable', 'Subjects & Syllabus',
+      'Homework & Assignments', 'Examinations', 'Results & Report Cards', 'Study Materials',
+      'Online Learning', 'Fees & Payments', 'Library', 'Transport', 'Announcements',
+      'Messages', 'Events & Calendar', 'Certificates', 'Leave Application', 'Help & Support', 'Settings',
+    ];
+    requiredNav.forEach((label) => {
+      expect(screen.getAllByText(label).length).toBeGreaterThanOrEqual(1);
+    });
+    expect(screen.getAllByRole('button', { name: /Logout/i }).length).toBeGreaterThanOrEqual(1);
   });
 });

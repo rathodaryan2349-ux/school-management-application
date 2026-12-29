@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { Link, Navigate, NavLink, Outlet, useNavigate } from 'react-router-dom';
 import apiClient from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
@@ -32,6 +32,8 @@ export default function ErpLayout() {
   const { theme, toggleTheme } = useTheme();
   const navigate = useNavigate();
   const [sidebarOpen, setSidebarOpen] = useState(false);
+
+  const isPureStudent = user?.roles?.includes('STUDENT') && user.roles.every((r) => r === 'STUDENT');
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
     try { return localStorage.getItem('school_erp_sidebar_collapsed') === '1'; } catch { return false; }
   });
@@ -77,6 +79,10 @@ export default function ErpLayout() {
     await logout();
     navigate('/login');
   };
+
+  if (isPureStudent) {
+    return <Navigate to="/student" replace />;
+  }
 
   return (
     <div className="erp-shell">

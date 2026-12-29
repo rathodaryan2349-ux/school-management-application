@@ -4,6 +4,9 @@ import com.school.erp.common.ApiResponse;
 import com.school.erp.security.UserPrincipal;
 import jakarta.validation.Valid;
 import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
@@ -48,6 +51,20 @@ public class AttendanceController {
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
         return ApiResponse.ok(attendanceService.getStudentAttendance(principal, studentId, from, to));
+    }
+
+    @GetMapping("/student/{studentId}/report")
+    @PreAuthorize("isAuthenticated()")
+    public ResponseEntity<byte[]> exportStudentAttendanceReport(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @PathVariable UUID studentId,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
+        byte[] csv = attendanceService.exportStudentAttendanceCsv(principal, studentId, from, to);
+        return ResponseEntity.ok()
+                .contentType(MediaType.parseMediaType("text/csv"))
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"attendance-report-" + studentId + ".csv\"")
+                .body(csv);
     }
 
     @GetMapping("/low-alerts")

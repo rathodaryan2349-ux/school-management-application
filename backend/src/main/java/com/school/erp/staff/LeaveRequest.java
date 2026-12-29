@@ -32,6 +32,8 @@ public class LeaveRequest extends BaseEntity {
     private UUID reviewedBy;
     @Column(name = "review_remarks", columnDefinition = "TEXT")
     private String reviewRemarks;
+    @Column(name = "attachment_path", length = 500)
+    private String attachmentPath;
 
     public UUID getSchoolId() { return schoolId; }
     public void setSchoolId(UUID schoolId) { this.schoolId = schoolId; }
@@ -55,4 +57,6 @@ public class LeaveRequest extends BaseEntity {
     public void setReviewedBy(UUID reviewedBy) { this.reviewedBy = reviewedBy; }
     public String getReviewRemarks() { return reviewRemarks; }
     public void setReviewRemarks(String reviewRemarks) { this.reviewRemarks = reviewRemarks; }
+    public String getAttachmentPath() { return attachmentPath; }
+    public void setAttachmentPath(String attachmentPath) { this.attachmentPath = attachmentPath; }
 }
