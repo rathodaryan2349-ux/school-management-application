@@ -299,14 +299,20 @@ export function StudentLibraryPage() {
                   <td className="small">{b.shelfLocation || '—'}</td>
                   <td className="small fw-semibold">{b.availableCopies} / {b.totalCopies}</td>
                   <td className="text-end">
-                    <button
-                      type="button"
-                      className="btn btn-outline-primary btn-sm rounded-pill px-3"
-                      disabled={b.availableCopies <= 0}
-                      onClick={() => requestBook(b)}
-                    >
-                      {b.availableCopies > 0 ? 'Request Book' : 'Unavailable'}
-                    </button>
+                    {issues.some((i) => i.bookId === b.id && i.status === 'ISSUED') ? (
+                      <span className="badge text-bg-success">Issued to You</span>
+                    ) : requests.some((r) => r.bookId === b.id && r.status === 'PENDING') ? (
+                      <span className="badge text-bg-warning">Requested</span>
+                    ) : (
+                      <button
+                        type="button"
+                        className="btn btn-outline-primary btn-sm rounded-pill px-3"
+                        disabled={b.availableCopies <= 0}
+                        onClick={() => requestBook(b)}
+                      >
+                        {b.availableCopies > 0 ? 'Request Book' : 'Unavailable'}
+                      </button>
+                    )}
                   </td>
                 </tr>
               ))}

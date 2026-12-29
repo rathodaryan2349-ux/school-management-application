@@ -59,11 +59,11 @@ public class StudentPortalController {
     public ResponseEntity<Resource> viewPhoto(
             @AuthenticationPrincipal UserPrincipal principal,
             @PathVariable UUID studentId) {
-        Resource resource = portalService.loadPhoto(principal, studentId);
+        StudentPortalService.PhotoDownload photo = portalService.loadPhoto(principal, studentId);
         return ResponseEntity.ok()
-                .contentType(MediaType.IMAGE_JPEG)
+                .contentType(MediaType.parseMediaType(photo.contentType()))
                 .header(HttpHeaders.CACHE_CONTROL, "private, max-age=300")
-                .body(resource);
+                .body(photo.resource());
     }
 
     @PostMapping("/profile/change-requests")

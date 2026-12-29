@@ -17,6 +17,7 @@ import com.school.erp.exception.UnauthorizedAccessException;
 import com.school.erp.fees.FeeInvoice;
 import com.school.erp.fees.FeeInvoiceRepository;
 import com.school.erp.library.Book;
+import com.school.erp.library.BookIssueRepository;
 import com.school.erp.library.BookRepository;
 import com.school.erp.school.AcademicSession;
 import com.school.erp.school.AcademicSessionRepository;
@@ -72,6 +73,7 @@ public class StudentPortalService {
     private final MessageRepository messageRepository;
     private final SchoolEventRepository schoolEventRepository;
     private final BookRepository bookRepository;
+    private final BookIssueRepository bookIssueRepository;
     private final StudentTransportAllocationRepository transportAllocationRepository;
     private final TransportRouteRepository transportRouteRepository;
     private final TransportStopRepository transportStopRepository;
@@ -105,6 +107,7 @@ public class StudentPortalService {
                                 MessageRepository messageRepository,
                                 SchoolEventRepository schoolEventRepository,
                                 BookRepository bookRepository,
+                                BookIssueRepository bookIssueRepository,
                                 StudentTransportAllocationRepository transportAllocationRepository,
                                 TransportRouteRepository transportRouteRepository,
                                 TransportStopRepository transportStopRepository,
@@ -137,6 +140,7 @@ public class StudentPortalService {
         this.messageRepository = messageRepository;
         this.schoolEventRepository = schoolEventRepository;
         this.bookRepository = bookRepository;
+        this.bookIssueRepository = bookIssueRepository;
         this.transportAllocationRepository = transportAllocationRepository;
         this.transportRouteRepository = transportRouteRepository;
         this.transportStopRepository = transportStopRepository;
@@ -310,7 +314,7 @@ public class StudentPortalService {
     }
 
     @Transactional(readOnly = true)
-    public Resource loadPhoto(UserPrincipal principal, UUID studentId) {
+    public PhotoDownload loadPhoto(UserPrincipal principal, UUID studentId) {
         if (!securityGuard.canAccessStudent(principal, studentId)) {
             throw new UnauthorizedAccessException("Not authorized to view student photograph");
         }
@@ -318,7 +322,8 @@ public class StudentPortalService {
                 .filter(d -> "PROFILE_PHOTO".equalsIgnoreCase(d.getDocumentType()))
                 .findFirst()
                 .orElseThrow(() -> new ResourceNotFoundException("No profile photo uploaded"));
-        return fileStorageService.loadAsResource(doc.getFilePath());
+        String ct = (doc.getContentType() != null && !doc.getContentType().isBlank()) ? doc.getContentType() : "image/jpeg";
+        return new PhotoDownload(fileStorageService.loadAsResource(doc.getFilePath()), ct);
     }
 
     @Transactional
@@ -452,6 +457,16 @@ public class StudentPortalService {
         Book book = bookRepository.findById(dto.bookId())
                 .filter(b -> b.getSchoolId().equals(principal.getSchoolId()))
                 .orElseThrow(() -> new ResourceNotFoundException("Book not found in school catalog"));
+        boolean alreadyIssued = bookIssueRepository.findByBorrowerUserIdOrderByCreatedAtDesc(principal.getUserId()).stream()
+                .anyMatch(bi -> bi.getBookId().equals(book.getId()) && "ISSUED".equalsIgnoreCase(bi.getStatus()));
+        if (alreadyIssued) {
+            throw new BusinessRuleException("This book is already issued to your account");
+        }
+        boolean alreadyPending = bookRequestRepository.findByStudentIdOrderByCreatedAtDesc(student.getId()).stream()
+                .anyMatch(r -> r.getBookId().equals(book.getId()) && "PENDING".equalsIgnoreCase(r.getStatus()));
+        if (alreadyPending) {
+            throw new BusinessRuleException("You already have a pending request for this book");
+        }
         LibraryBookRequest req = new LibraryBookRequest();
         req.setSchoolId(principal.getSchoolId());
         req.setBookId(book.getId());
@@ -481,11 +496,17 @@ public class StudentPortalService {
     @Transactional
     public CertificateRequest createCertificateRequest(UserPrincipal principal, CreateCertificateRequestDto dto) {
         Student student = securityGuard.requireStudentByPrincipal(principal);
+        String certType = dto.certificateType().trim().toUpperCase();
+        boolean pendingSame = certificateRequestRepository.findByStudentIdOrderByCreatedAtDesc(student.getId()).stream()
+                .anyMatch(r -> r.getCertificateType().equalsIgnoreCase(certType) && "PENDING".equalsIgnoreCase(r.getStatus()));
+        if (pendingSame) {
+            throw new BusinessRuleException("A " + certType + " certificate request is already pending approval");
+        }
         CertificateRequest req = new CertificateRequest();
         req.setSchoolId(principal.getSchoolId());
         req.setStudentId(student.getId());
         req.setRequesterUserId(principal.getUserId());
-        req.setCertificateType(dto.certificateType().trim().toUpperCase());
+        req.setCertificateType(certType);
         req.setPurpose(dto.purpose().trim());
         req.setNotes(dto.notes());
         req.setStatus("PENDING");
@@ -674,4 +695,5 @@ public class StudentPortalService {
     public record StudentAcademicsOverviewDto(String className, String sectionName, String academicSessionName, List<SubjectCardView> subjects, List<SyllabusUnitView> syllabus) {}
     public record StudentTransportDto(boolean allocated, TransportRoute route, Vehicle vehicle, TransportStop assignedStop, List<TransportStop> routeStops, boolean realGpsConnected) {}
     public record RecipientOptionDto(UUID id, String fullName, String roleLabel) {}
+    public record PhotoDownload(Resource resource, String contentType) {}
 }

@@ -141,6 +141,12 @@ export default function StudentLayout() {
     });
   };
 
+  const handleTopbarThemeToggle = () => {
+    const nextTheme = theme === 'light' ? 'dark' : 'light';
+    toggleTheme();
+    apiClient.put('/student-portal/preferences', { theme: nextTheme }).catch(() => {});
+  };
+
   const unreadCount = notifications.filter((n) => !n.read).length;
 
   const markNotificationRead = async (n) => {
@@ -277,7 +283,7 @@ export default function StudentLayout() {
               type="button"
               className="btn btn-outline-secondary btn-sm d-inline-flex align-items-center justify-content-center"
               style={{ width: 34, height: 34, padding: 0 }}
-              onClick={toggleTheme}
+              onClick={handleTopbarThemeToggle}
               aria-label={`Switch to ${theme === 'light' ? 'dark' : 'light'} mode`}
               title={`Switch to ${theme === 'light' ? 'Dark' : 'Light'} Mode`}
             >
@@ -331,7 +337,7 @@ export default function StudentLayout() {
                           key={n.id}
                           type="button"
                           onClick={() => markNotificationRead(n)}
-                          className={`text-start border rounded-3 p-2 w-100 ${n.read ? 'surface-soft opacity-75' : 'bg-white border-primary border-opacity-25'}`}
+                          className={`text-start border rounded-3 p-2 w-100 ${n.read ? 'surface-soft opacity-75' : 'student-notif-item--unread'}`}
                         >
                           <div className="d-flex justify-content-between align-items-start gap-2">
                             <span className="fw-semibold small text-navy">{n.title}</span>

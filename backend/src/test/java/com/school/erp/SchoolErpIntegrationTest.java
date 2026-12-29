@@ -397,6 +397,28 @@ class SchoolErpIntegrationTest {
         mockMvc.perform(get("/api/v1/student-portal/admin/support/tickets")
                         .header("Authorization", "Bearer " + studentToken))
                 .andExpect(status().isForbidden());
+
+        // Duplicate pending certificate request blocked cleanly (400)
+        mockMvc.perform(post("/api/v1/student-portal/certificates/requests")
+                        .header("Authorization", "Bearer " + studentToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"certificateType\":\"STUDY\",\"purpose\":\"Scholarship\"}"))
+                .andExpect(status().isOk());
+        mockMvc.perform(post("/api/v1/student-portal/certificates/requests")
+                        .header("Authorization", "Bearer " + studentToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"certificateType\":\"STUDY\",\"purpose\":\"Duplicate\"}"))
+                .andExpect(status().isBadRequest());
+
+        // Empty homework submission rejected cleanly (400)
+        MvcResult hwMyRes = mockMvc.perform(get("/api/v1/homework/my")
+                        .header("Authorization", "Bearer " + studentToken))
+                .andExpect(status().isOk())
+                .andReturn();
+        String hwId = objectMapper.readTree(hwMyRes.getResponse().getContentAsString()).path("data").get(0).path("id").asText();
+        mockMvc.perform(multipart("/api/v1/homework/" + hwId + "/submit")
+                        .header("Authorization", "Bearer " + studentToken))
+                .andExpect(status().isBadRequest());
     }
 
     private record LoginPayload(String login, String password) {}

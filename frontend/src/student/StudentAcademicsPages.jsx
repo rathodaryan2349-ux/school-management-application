@@ -384,6 +384,9 @@ export function StudentOnlineLearningPage() {
           <div className="ratio ratio-16x9 rounded-3 overflow-hidden border bg-dark">
             <iframe src={activeVideo.videoUrl} title={activeVideo.title} allowFullScreen />
           </div>
+          <div className="small text-secondary mt-2">
+            If embedded video is restricted on your network, click <strong>Open Video</strong> or download <strong>Notes PDF</strong> below.
+          </div>
         </div>
       )}
 

@@ -193,6 +193,9 @@ public class StaffService {
         req.setReason(dto.reason().trim());
         req.setStatus("PENDING");
         if (attachment != null && !attachment.isEmpty()) {
+            if (attachment.getSize() > 10L * 1024 * 1024) {
+                throw new BusinessRuleException("Supporting document exceeds the 10MB maximum limit");
+            }
             var stored = fileStorageService.store(attachment, "leaves/" + requesterUserId);
             req.setAttachmentPath(stored.relativePath());
         }

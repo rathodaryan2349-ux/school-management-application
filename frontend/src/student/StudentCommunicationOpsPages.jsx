@@ -534,23 +534,32 @@ export function StudentLeavePage() {
     e.preventDefault();
     setError('');
     setSuccess('');
+    if (!form.reason.trim()) {
+      setError('Please enter a valid leave reason.');
+      return;
+    }
+    if (form.startDate && form.endDate && form.endDate < form.startDate) {
+      setError('Leave end date cannot be before start date.');
+      return;
+    }
     try {
       if (file) {
         const fd = new FormData();
         fd.append('leaveType', form.leaveType);
         fd.append('startDate', form.startDate);
         fd.append('endDate', form.endDate);
-        fd.append('reason', form.reason);
+        fd.append('reason', form.reason.trim());
         fd.append('file', file);
         await apiClient.post('/leaves/with-attachment', fd, {
           headers: { 'Content-Type': 'multipart/form-data' },
         });
       } else {
-        await apiClient.post('/leaves', form);
+        await apiClient.post('/leaves', { ...form, reason: form.reason.trim() });
       }
       setSuccess('Leave application submitted to authorized approval workflow.');
       setForm({ leaveType: 'MEDICAL', startDate: '', endDate: '', reason: '' });
       setFile(null);
+      e.target.reset();
       load();
     } catch (err) {
       setError(extractErrorMessage(err, 'Could not submit leave request'));
@@ -607,8 +616,29 @@ export function StudentLeavePage() {
                 <textarea rows="3" className="form-control" required value={form.reason} onChange={(e) => setForm({ ...form, reason: e.target.value })} placeholder="Explain leave reason clearly..." />
               </div>
               <div>
-                <label className="form-label small fw-semibold">Supporting Document (Optional PDF / Image)</label>
-                <input type="file" accept=".pdf,.png,.jpg,.jpeg" className="form-control form-control-sm" onChange={(e) => setFile(e.target.files?.[0] || null)} />
+                <label className="form-label small fw-semibold">Supporting Document (Optional PDF / Image, max 10MB)</label>
+                <input
+                  type="file"
+                  accept=".pdf,.doc,.docx,.png,.jpg,.jpeg"
+                  className="form-control form-control-sm"
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    if (!f) { setFile(null); return; }
+                    if (!/\.(pdf|docx?|png|jpe?g)$/i.test(f.name)) {
+                      setError('Allowed supporting formats: PDF, DOC, DOCX, PNG, JPG.');
+                      e.target.value = '';
+                      setFile(null);
+                      return;
+                    }
+                    if (f.size > 10 * 1024 * 1024) {
+                      setError('Supporting document cannot exceed 10MB.');
+                      e.target.value = '';
+                      setFile(null);
+                      return;
+                    }
+                    setFile(f);
+                  }}
+                />
               </div>
               <button type="submit" className="btn btn-royal rounded-pill px-4 align-self-start">Submit Leave Request</button>
             </form>
@@ -802,11 +832,11 @@ export function StudentSettingsPage() {
   useEffect(() => {
     apiClient.get('/student-portal/preferences')
       .then((res) => {
-        if (res.data?.data) setPrefs(res.data.data);
+        if (res.data?.data) setPrefs({ ...res.data.data, theme });
       })
       .catch(() => {})
       .finally(() => setLoading(false));
-  }, []);
+  }, [theme]);
 
   const savePreferences = async (e) => {
     e.preventDefault();

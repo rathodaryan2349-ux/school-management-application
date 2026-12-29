@@ -1,6 +1,6 @@
 import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import LoginPage from '../pages/LoginPage';
 import VerifyCertificatePage from '../pages/public/VerifyCertificatePage';
@@ -121,7 +121,7 @@ describe('School ERP Frontend Core Flows', () => {
     scrollToSpy.mockRestore();
   });
 
-  it('renders StudentLayout with all 21 required Student Portal navigation items', () => {
+  it('renders StudentLayout with all 21 required Student Portal navigation items', async () => {
     render(
       <AuthProvider>
         <MemoryRouter initialEntries={['/student']}>
@@ -139,8 +139,10 @@ describe('School ERP Frontend Core Flows', () => {
       'Online Learning', 'Fees & Payments', 'Library', 'Transport', 'Announcements',
       'Messages', 'Events & Calendar', 'Certificates', 'Leave Application', 'Help & Support', 'Settings',
     ];
-    requiredNav.forEach((label) => {
-      expect(screen.getAllByText(label).length).toBeGreaterThanOrEqual(1);
+    await waitFor(() => {
+      requiredNav.forEach((label) => {
+        expect(screen.getAllByText(label).length).toBeGreaterThanOrEqual(1);
+      });
     });
     expect(screen.getAllByRole('button', { name: /Logout/i }).length).toBeGreaterThanOrEqual(1);
   });

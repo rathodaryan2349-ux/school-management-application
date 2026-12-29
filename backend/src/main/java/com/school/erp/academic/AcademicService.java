@@ -337,6 +337,14 @@ public class AcademicService {
         if (student.getCurrentClassId() == null || !hw.getClassId().equals(student.getCurrentClassId())) {
             throw new UnauthorizedAccessException("Cannot submit homework belonging to another class");
         }
+        boolean hasText = submissionText != null && !submissionText.isBlank();
+        boolean hasFile = file != null && !file.isEmpty();
+        if (!hasText && !hasFile) {
+            throw new BusinessRuleException("Please provide submission notes or attach an assignment file");
+        }
+        if (hasFile && file.getSize() > 10L * 1024 * 1024) {
+            throw new BusinessRuleException("Assignment file exceeds the 10MB maximum limit");
+        }
 
         HomeworkSubmission existing = submissionRepository.findByHomeworkIdAndStudentId(homeworkId, student.getId()).orElse(null);
         if (existing != null) {
@@ -351,8 +359,8 @@ public class AcademicService {
         HomeworkSubmission submission = existing != null ? existing : new HomeworkSubmission();
         submission.setHomeworkId(homeworkId);
         submission.setStudentId(student.getId());
-        submission.setSubmissionText(submissionText);
-        if (file != null && !file.isEmpty()) {
+        submission.setSubmissionText(submissionText != null ? submissionText.trim() : null);
+        if (hasFile) {
             var stored = fileStorageService.store(file, "homework/" + homeworkId);
             submission.setAttachmentUrl(stored.relativePath());
         }

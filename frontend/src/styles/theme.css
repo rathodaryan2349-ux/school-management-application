@@ -1581,6 +1581,11 @@ html.tour-hide-scrollbar body::-webkit-scrollbar-thumb {
   box-shadow: var(--shadow-elevated);
 }
 
+.student-notif-item--unread {
+  background-color: rgba(30, 94, 255, 0.11);
+  border-color: rgba(30, 94, 255, 0.38) !important;
+}
+
 @media (max-width: 991.98px) {
   .student-sidebar {
     position: fixed;
@@ -1600,6 +1605,13 @@ html.tour-hide-scrollbar body::-webkit-scrollbar-thumb {
     min-height: 50px;
     padding: 4px;
     font-size: 0.72rem;
+  }
+  .student-notif-popover {
+    position: fixed;
+    top: 62px;
+    left: 12px;
+    right: 12px;
+    width: auto;
   }
 }
 

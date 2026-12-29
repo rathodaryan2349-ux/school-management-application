@@ -46,17 +46,22 @@ export default function StudentHomeworkPage() {
 
   useEffect(() => { load(); }, []);
 
-  const handleFilePick = (hwId, file) => {
+  const handleFilePick = (hwId, e) => {
+    const file = e.target.files?.[0];
     if (!file) {
       setFileMap((p) => ({ ...p, [hwId]: null }));
       return;
     }
     if (!ALLOWED_EXT_RE.test(file.name)) {
       setError('Allowed formats: PDF, DOC, DOCX, PNG, JPG, JPEG.');
+      e.target.value = '';
+      setFileMap((p) => ({ ...p, [hwId]: null }));
       return;
     }
     if (file.size > 10 * 1024 * 1024) {
       setError('Attachment file size must not exceed 10MB.');
+      e.target.value = '';
+      setFileMap((p) => ({ ...p, [hwId]: null }));
       return;
     }
     setFileMap((p) => ({ ...p, [hwId]: file }));
@@ -234,7 +239,7 @@ export default function StudentHomeworkPage() {
                               type="file"
                               accept=".pdf,.doc,.docx,.png,.jpg,.jpeg"
                               className="form-control form-control-sm"
-                              onChange={(e) => handleFilePick(hw.id, e.target.files?.[0] || null)}
+                              onChange={(e) => handleFilePick(hw.id, e)}
                             />
                           </label>
                           <div className="d-flex gap-2">
