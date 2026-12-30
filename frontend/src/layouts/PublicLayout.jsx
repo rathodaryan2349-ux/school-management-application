@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { Link, NavLink, Outlet } from 'react-router-dom';
+import React, { useEffect, useRef, useState } from 'react';
+import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import apiClient from '../api/client';
 import { useTheme } from '../context/ThemeContext';
 import { useLanguage } from '../context/LanguageContext';
@@ -8,6 +8,7 @@ import CampusAiAssistant from '../components/CampusAiAssistant';
 export default function PublicLayout() {
   const { theme, toggleTheme } = useTheme();
   const { language, setLanguage, t } = useLanguage();
+  const location = useLocation();
   const [bundle, setBundle] = useState(() => {
     try {
       const cached = sessionStorage.getItem('aia_cms_bundle');
@@ -17,6 +18,30 @@ export default function PublicLayout() {
     }
   });
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [openDropdown, setOpenDropdown] = useState(null);
+  const navRef = useRef(null);
+
+  useEffect(() => {
+    setOpenDropdown(null);
+    setMobileMenuOpen(false);
+  }, [location.pathname]);
+
+  useEffect(() => {
+    const handleOutside = (e) => {
+      if (navRef.current && !navRef.current.contains(e.target)) {
+        setOpenDropdown(null);
+      }
+    };
+    const handleEscape = (e) => {
+      if (e.key === 'Escape') setOpenDropdown(null);
+    };
+    document.addEventListener('mousedown', handleOutside);
+    document.addEventListener('keydown', handleEscape);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      document.removeEventListener('keydown', handleEscape);
+    };
+  }, []);
 
   useEffect(() => {
     let mounted = true;
@@ -42,7 +67,14 @@ export default function PublicLayout() {
   const sections = bundle?.sections || [];
   const announcementBar = sections.find((s) => s.sectionKey === 'ANNOUNCEMENT_BAR');
 
-  const closeMenu = () => setMobileMenuOpen(false);
+  const closeMenu = () => {
+    setMobileMenuOpen(false);
+    setOpenDropdown(null);
+  };
+
+  const toggleDropdown = (key) => {
+    setOpenDropdown((prev) => (prev === key ? null : key));
+  };
 
   return (
     <div className="d-flex flex-column min-vh-100 surface-section">
@@ -71,7 +103,7 @@ export default function PublicLayout() {
       </div>
 
       {/* Main Frosted Glass Navigation */}
-      <header className="sticky-top public-header">
+      <header className="sticky-top public-header" ref={navRef}>
         <nav className="navbar navbar-expand-lg py-2" aria-label="Primary School Navigation">
           <div className="container-fluid px-2 px-sm-3 px-lg-4 px-xxl-5 flex-wrap flex-lg-nowrap gap-2" style={{ maxWidth: 1440 }}>
             <Link className="navbar-brand d-flex align-items-center gap-2 fw-bold text-navy flex-shrink-0 me-0 me-lg-2 py-1" to="/" onClick={closeMenu}>
@@ -138,9 +170,16 @@ export default function PublicLayout() {
                 <li className="nav-item">
                   <NavLink className="nav-link" to="/" end onClick={closeMenu}>{t.navHome}</NavLink>
                 </li>
-                <li className="nav-item dropdown">
-                  <Link className="nav-link dropdown-toggle" to="/about" role="button" data-bs-toggle="dropdown">{t.navAbout}</Link>
-                  <ul className="dropdown-menu border-0 shadow-lg rounded-3 p-2">
+                <li className={`nav-item dropdown ${openDropdown === 'about' ? 'show' : ''}`}>
+                  <button
+                    type="button"
+                    className={`nav-link dropdown-toggle bg-transparent border-0 ${openDropdown === 'about' ? 'show' : ''}`}
+                    aria-expanded={openDropdown === 'about'}
+                    onClick={() => toggleDropdown('about')}
+                  >
+                    {t.navAbout}
+                  </button>
+                  <ul className={`dropdown-menu border-0 shadow-lg rounded-3 p-2 ${openDropdown === 'about' ? 'show' : ''}`}>
                     <li><Link className="dropdown-item rounded-2" to="/about" onClick={closeMenu}>About School</Link></li>
                     <li><Link className="dropdown-item rounded-2" to="/about/history" onClick={closeMenu}>School History</Link></li>
                     <li><Link className="dropdown-item rounded-2" to="/about/principal-message" onClick={closeMenu}>Principal&apos;s Message</Link></li>
@@ -148,9 +187,16 @@ export default function PublicLayout() {
                     <li><Link className="dropdown-item rounded-2" to="/about/management" onClick={closeMenu}>Management</Link></li>
                   </ul>
                 </li>
-                <li className="nav-item dropdown">
-                  <Link className="nav-link dropdown-toggle" to="/academics" role="button" data-bs-toggle="dropdown">{t.navAcademics}</Link>
-                  <ul className="dropdown-menu border-0 shadow-lg rounded-3 p-2">
+                <li className={`nav-item dropdown ${openDropdown === 'academics' ? 'show' : ''}`}>
+                  <button
+                    type="button"
+                    className={`nav-link dropdown-toggle bg-transparent border-0 ${openDropdown === 'academics' ? 'show' : ''}`}
+                    aria-expanded={openDropdown === 'academics'}
+                    onClick={() => toggleDropdown('academics')}
+                  >
+                    {t.navAcademics}
+                  </button>
+                  <ul className={`dropdown-menu border-0 shadow-lg rounded-3 p-2 ${openDropdown === 'academics' ? 'show' : ''}`}>
                     <li><Link className="dropdown-item rounded-2" to="/academics" onClick={closeMenu}>Academic Overview</Link></li>
                     <li><Link className="dropdown-item rounded-2" to="/academics/curriculum" onClick={closeMenu}>Curriculum</Link></li>
                     <li><Link className="dropdown-item rounded-2" to="/academics/classes" onClick={closeMenu}>Classes &amp; Subjects</Link></li>
@@ -158,9 +204,16 @@ export default function PublicLayout() {
                     <li><Link className="dropdown-item rounded-2" to="/calendar" onClick={closeMenu}>Academic Calendar</Link></li>
                   </ul>
                 </li>
-                <li className="nav-item dropdown">
-                  <Link className="nav-link dropdown-toggle" to="/admissions" role="button" data-bs-toggle="dropdown">{t.navAdmissions}</Link>
-                  <ul className="dropdown-menu border-0 shadow-lg rounded-3 p-2">
+                <li className={`nav-item dropdown ${openDropdown === 'admissions' ? 'show' : ''}`}>
+                  <button
+                    type="button"
+                    className={`nav-link dropdown-toggle bg-transparent border-0 ${openDropdown === 'admissions' ? 'show' : ''}`}
+                    aria-expanded={openDropdown === 'admissions'}
+                    onClick={() => toggleDropdown('admissions')}
+                  >
+                    {t.navAdmissions}
+                  </button>
+                  <ul className={`dropdown-menu border-0 shadow-lg rounded-3 p-2 ${openDropdown === 'admissions' ? 'show' : ''}`}>
                     <li><Link className="dropdown-item rounded-2" to="/admissions" onClick={closeMenu}>Admission Process</Link></li>
                     <li><Link className="dropdown-item rounded-2" to="/admissions/requirements" onClick={closeMenu}>Requirements</Link></li>
                     <li><Link className="dropdown-item rounded-2" to="/admissions/apply" onClick={closeMenu}>Online Application</Link></li>
@@ -169,9 +222,16 @@ export default function PublicLayout() {
                     <li><Link className="dropdown-item rounded-2" to="/admissions/scholarships" onClick={closeMenu}>Scholarships</Link></li>
                   </ul>
                 </li>
-                <li className="nav-item dropdown">
-                  <Link className="nav-link dropdown-toggle" to="/campus" role="button" data-bs-toggle="dropdown">{t.navCampus}</Link>
-                  <ul className="dropdown-menu border-0 shadow-lg rounded-3 p-2">
+                <li className={`nav-item dropdown ${openDropdown === 'campus' ? 'show' : ''}`}>
+                  <button
+                    type="button"
+                    className={`nav-link dropdown-toggle bg-transparent border-0 ${openDropdown === 'campus' ? 'show' : ''}`}
+                    aria-expanded={openDropdown === 'campus'}
+                    onClick={() => toggleDropdown('campus')}
+                  >
+                    {t.navCampus}
+                  </button>
+                  <ul className={`dropdown-menu border-0 shadow-lg rounded-3 p-2 ${openDropdown === 'campus' ? 'show' : ''}`}>
                     <li><Link className="dropdown-item rounded-2" to="/campus" onClick={closeMenu}>Campus &amp; Facilities</Link></li>
                     <li><Link className="dropdown-item rounded-2" to="/campus/laboratories" onClick={closeMenu}>Laboratories</Link></li>
                     <li><Link className="dropdown-item rounded-2" to="/campus/library" onClick={closeMenu}>Library</Link></li>
@@ -181,9 +241,16 @@ export default function PublicLayout() {
                     <li><Link className="dropdown-item rounded-2" to="/student-life/achievements" onClick={closeMenu}>Achievements</Link></li>
                   </ul>
                 </li>
-                <li className="nav-item dropdown">
-                  <Link className="nav-link dropdown-toggle" to="/news" role="button" data-bs-toggle="dropdown">{t.navCommunity}</Link>
-                  <ul className="dropdown-menu border-0 shadow-lg rounded-3 p-2">
+                <li className={`nav-item dropdown ${openDropdown === 'community' ? 'show' : ''}`}>
+                  <button
+                    type="button"
+                    className={`nav-link dropdown-toggle bg-transparent border-0 ${openDropdown === 'community' ? 'show' : ''}`}
+                    aria-expanded={openDropdown === 'community'}
+                    onClick={() => toggleDropdown('community')}
+                  >
+                    {t.navCommunity}
+                  </button>
+                  <ul className={`dropdown-menu border-0 shadow-lg rounded-3 p-2 ${openDropdown === 'community' ? 'show' : ''}`}>
                     <li><Link className="dropdown-item rounded-2" to="/news" onClick={closeMenu}>News &amp; Circulars</Link></li>
                     <li><Link className="dropdown-item rounded-2" to="/events" onClick={closeMenu}>Events</Link></li>
                     <li><Link className="dropdown-item rounded-2" to="/careers" onClick={closeMenu}>Careers</Link></li>
@@ -192,16 +259,16 @@ export default function PublicLayout() {
                 <li className="nav-item">
                   <NavLink className="nav-link" to="/contact" onClick={closeMenu}>{t.navContact}</NavLink>
                 </li>
-                <li className="nav-item dropdown">
+                <li className={`nav-item dropdown ${openDropdown === 'erp' ? 'show' : ''}`}>
                   <button
                     type="button"
-                    className="nav-link dropdown-toggle fw-bold text-primary bg-transparent border-0"
-                    data-bs-toggle="dropdown"
-                    aria-expanded="false"
+                    className={`nav-link dropdown-toggle fw-bold text-primary bg-transparent border-0 ${openDropdown === 'erp' ? 'show' : ''}`}
+                    aria-expanded={openDropdown === 'erp'}
+                    onClick={() => toggleDropdown('erp')}
                   >
                     <i className="bi bi-grid-1x2 me-1 small" aria-hidden="true" />{t.navErp}
                   </button>
-                  <ul className="dropdown-menu border-0 shadow-lg rounded-3 p-2">
+                  <ul className={`dropdown-menu border-0 shadow-lg rounded-3 p-2 ${openDropdown === 'erp' ? 'show' : ''}`}>
                     <li>
                       <Link className="dropdown-item rounded-2 d-flex align-items-center gap-2 py-2" to="/login?portal=student" onClick={closeMenu}>
                         <i className="bi bi-mortarboard text-primary" aria-hidden="true" />

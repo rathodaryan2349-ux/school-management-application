@@ -108,9 +108,9 @@ export default function StudentLayout() {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
     try { return localStorage.getItem('student_portal_collapsed') === '1'; } catch { return false; }
   });
-  const [openGroup, setOpenGroup] = useState(() => {
+  const [openGroups, setOpenGroups] = useState(() => {
     const match = STUDENT_SUBCATEGORIES.find((g) => g.items.some((item) => location.pathname === item.to));
-    return match ? match.section : null;
+    return match ? { [match.section]: true } : {};
   });
   const [notifOpen, setNotifOpen] = useState(false);
   const [notifications, setNotifications] = useState([]);
@@ -119,17 +119,17 @@ export default function StudentLayout() {
 
   useEffect(() => {
     const match = STUDENT_SUBCATEGORIES.find((g) => g.items.some((item) => location.pathname === item.to));
-    if (match) setOpenGroup(match.section);
+    if (match) setOpenGroups((prev) => ({ ...prev, [match.section]: true }));
   }, [location.pathname]);
 
   const toggleGroup = (section) => {
     if (sidebarCollapsed) {
       setSidebarCollapsed(false);
       try { localStorage.setItem('student_portal_collapsed', '0'); } catch { /* ignore */ }
-      setOpenGroup(section);
+      setOpenGroups((prev) => ({ ...prev, [section]: true }));
       return;
     }
-    setOpenGroup((prev) => (prev === section ? null : section));
+    setOpenGroups((prev) => ({ ...prev, [section]: !prev[section] }));
   };
 
   const loadNotifications = useCallback(() => {
@@ -265,7 +265,7 @@ export default function StudentLayout() {
           <div className="d-flex flex-column gap-1">
             {STUDENT_SUBCATEGORIES.map((group) => {
               const GroupIcon = group.icon;
-              const isOpen = !sidebarCollapsed && openGroup === group.section;
+              const isOpen = !sidebarCollapsed && Boolean(openGroups[group.section]);
               const hasActiveChild = group.items.some((i) => location.pathname === i.to);
               return (
                 <div key={group.section}>
