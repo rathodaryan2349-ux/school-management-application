@@ -1,20 +1,24 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   Award,
   Bell,
   BookOpenCheck,
+  Building2,
   Bus,
   CalendarCheck2,
   CalendarDays,
   CalendarOff,
   CheckCheck,
+  ChevronDown,
   ClipboardList,
   Clock3,
   CreditCard,
   FileBadge2,
   FileCheck2,
+  FolderCog,
   FolderDown,
+  GraduationCap,
   LayoutDashboard,
   Library,
   LifeBuoy,
@@ -36,16 +40,15 @@ import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import StudentAuthImage from '../student/StudentAuthImage';
 
-const STUDENT_NAV_GROUPS = [
-  {
-    section: 'Overview',
-    items: [
-      { to: '/student', label: 'Dashboard', icon: LayoutDashboard, end: true },
-      { to: '/student/profile', label: 'My Profile', icon: UserCircle2 },
-    ],
-  },
+const PRIMARY_STUDENT_ITEMS = [
+  { to: '/student', label: 'Dashboard', icon: LayoutDashboard, end: true },
+  { to: '/student/profile', label: 'My Profile', icon: UserCircle2 },
+];
+
+const STUDENT_SUBCATEGORIES = [
   {
     section: 'Academics',
+    icon: GraduationCap,
     items: [
       { to: '/student/attendance', label: 'Attendance', icon: CalendarCheck2 },
       { to: '/student/timetable', label: 'My Timetable', icon: Clock3 },
@@ -59,6 +62,7 @@ const STUDENT_NAV_GROUPS = [
   },
   {
     section: 'Campus Services',
+    icon: Building2,
     items: [
       { to: '/student/fees', label: 'Fees & Payments', icon: CreditCard },
       { to: '/student/library', label: 'Library', icon: Library },
@@ -67,6 +71,7 @@ const STUDENT_NAV_GROUPS = [
   },
   {
     section: 'Communication',
+    icon: MessageSquareText,
     items: [
       { to: '/student/announcements', label: 'Announcements', icon: Megaphone },
       { to: '/student/messages', label: 'Messages', icon: MessageSquareText },
@@ -75,6 +80,7 @@ const STUDENT_NAV_GROUPS = [
   },
   {
     section: 'Requests & Account',
+    icon: FolderCog,
     items: [
       { to: '/student/certificates', label: 'Certificates', icon: FileBadge2 },
       { to: '/student/leave', label: 'Leave Application', icon: CalendarOff },
@@ -96,15 +102,35 @@ export default function StudentLayout() {
   const { user, logout } = useAuth();
   const { theme, toggleTheme } = useTheme();
   const navigate = useNavigate();
+  const location = useLocation();
 
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
     try { return localStorage.getItem('student_portal_collapsed') === '1'; } catch { return false; }
   });
+  const [openGroup, setOpenGroup] = useState(() => {
+    const match = STUDENT_SUBCATEGORIES.find((g) => g.items.some((item) => location.pathname === item.to));
+    return match ? match.section : null;
+  });
   const [notifOpen, setNotifOpen] = useState(false);
   const [notifications, setNotifications] = useState([]);
   const [studentMeta, setStudentMeta] = useState(null);
   const notifWrapRef = useRef(null);
+
+  useEffect(() => {
+    const match = STUDENT_SUBCATEGORIES.find((g) => g.items.some((item) => location.pathname === item.to));
+    if (match) setOpenGroup(match.section);
+  }, [location.pathname]);
+
+  const toggleGroup = (section) => {
+    if (sidebarCollapsed) {
+      setSidebarCollapsed(false);
+      try { localStorage.setItem('student_portal_collapsed', '0'); } catch { /* ignore */ }
+      setOpenGroup(section);
+      return;
+    }
+    setOpenGroup((prev) => (prev === section ? null : section));
+  };
 
   const loadNotifications = useCallback(() => {
     apiClient.get('/notifications')
@@ -213,29 +239,79 @@ export default function StudentLayout() {
         </div>
 
         <nav className="nav flex-column flex-grow-1 overflow-auto pe-1" aria-label="Student Portal Navigation">
-          {STUDENT_NAV_GROUPS.map((group) => (
-            <div key={group.section} className="mb-1">
-              <div className="student-nav-section">{group.section}</div>
-              <div className="d-flex flex-column gap-1">
-                {group.items.map((item) => {
-                  const Icon = item.icon;
-                  return (
-                    <NavLink
-                      key={item.to}
-                      to={item.to}
-                      end={item.end}
-                      title={item.label}
-                      className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}
-                      onClick={() => setSidebarOpen(false)}
-                    >
-                      <Icon size={17} className="flex-shrink-0" />
-                      <span className="student-sidebar-label">{item.label}</span>
-                    </NavLink>
-                  );
-                })}
-              </div>
+          <div className="mb-2">
+            <div className="student-nav-section">Overview</div>
+            <div className="d-flex flex-column gap-1">
+              {PRIMARY_STUDENT_ITEMS.map((item) => {
+                const Icon = item.icon;
+                return (
+                  <NavLink
+                    key={item.to}
+                    to={item.to}
+                    end={item.end}
+                    title={item.label}
+                    className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}
+                    onClick={() => setSidebarOpen(false)}
+                  >
+                    <Icon size={17} className="flex-shrink-0" />
+                    <span className="student-sidebar-label">{item.label}</span>
+                  </NavLink>
+                );
+              })}
             </div>
-          ))}
+          </div>
+
+          <div className="student-nav-section">Modules</div>
+          <div className="d-flex flex-column gap-1">
+            {STUDENT_SUBCATEGORIES.map((group) => {
+              const GroupIcon = group.icon;
+              const isOpen = !sidebarCollapsed && openGroup === group.section;
+              const hasActiveChild = group.items.some((i) => location.pathname === i.to);
+              return (
+                <div key={group.section}>
+                  <button
+                    type="button"
+                    aria-expanded={isOpen}
+                    title={group.section}
+                    className={`portal-subcat-btn ${isOpen ? 'is-open' : ''} ${hasActiveChild ? 'has-active' : ''}`}
+                    onClick={() => toggleGroup(group.section)}
+                  >
+                    <span className="d-flex align-items-center gap-2 min-width-0">
+                      <GroupIcon size={16} className="flex-shrink-0" style={{ color: '#D6B978' }} />
+                      <span className="student-sidebar-label text-truncate">{group.section}</span>
+                    </span>
+                    <span className="d-flex align-items-center gap-1 portal-subcat-meta">
+                      <span className="portal-subcat-count">{group.items.length}</span>
+                      <ChevronDown size={14} className="portal-subcat-chevron" />
+                    </span>
+                  </button>
+
+                  <div className={`portal-subcat-panel ${isOpen ? 'open' : ''}`}>
+                    <div className="portal-subcat-inner">
+                      <div className="portal-subcat-links">
+                        {group.items.map((item) => {
+                          const Icon = item.icon;
+                          return (
+                            <NavLink
+                              key={item.to}
+                              to={item.to}
+                              tabIndex={isOpen ? 0 : -1}
+                              title={item.label}
+                              className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}
+                              onClick={() => setSidebarOpen(false)}
+                            >
+                              <Icon size={15} className="flex-shrink-0" />
+                              <span className="student-sidebar-label">{item.label}</span>
+                            </NavLink>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
         </nav>
 
         <div className="pt-2 mt-2 border-top border-light border-opacity-10 d-flex flex-column gap-1">
