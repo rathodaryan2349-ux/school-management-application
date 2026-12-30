@@ -470,6 +470,37 @@ a, button, .btn {
   background-color: rgba(30, 94, 255, 0.08);
 }
 
+@media (min-width: 992px) {
+  .public-header .nav-item.dropdown .dropdown-menu {
+    left: 50% !important;
+    right: auto !important;
+    top: calc(100% + 6px) !important;
+    transform: translateX(-50%);
+    min-width: 210px;
+  }
+}
+
+@media (max-width: 991.98px) {
+  .public-header .navbar-nav .nav-item {
+    width: 100%;
+  }
+  .public-header .navbar-nav .dropdown-toggle {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    text-align: left;
+  }
+  .public-header .navbar-nav .dropdown-menu {
+    margin: 0.15rem 0 0.35rem 0.85rem;
+    padding: 0.25rem 0 0.25rem 0.65rem !important;
+    border-left: 2px solid rgba(30, 94, 255, 0.28) !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    background: transparent;
+  }
+}
+
 .section-eyebrow {
   font-size: 0.76rem;
   font-weight: 700;
